@@ -1,5 +1,15 @@
 # 更新记录 · Changelog
 
+## 0.1.3
+
+Android `versionCode 4`
+
+- 首页新增「我的收藏」。已有收藏时，登录后默认选中这个入口。长按搜索结果即可收藏，每个服务器最多保存 200 部。收藏中的剧集移出最近 50 条观看记录后，仍可续播。
+- 打开收藏可从上次位置继续，已看完一集时可直接播放下一集。长按收藏或最近观看的条目可以选集或重新搜索。返回列表时恢复焦点。
+- 播放设置增加 0.5× 至 2× 七档倍速，重启后沿用上次选择。
+
+Hold OK on a search result to save it to Favorites. With saved titles, Favorites gets focus after sign-in. Each server has room for 200 titles. Favorites keep their place even after leaving the 50 most recently watched titles. Open a favorite to resume or start the next episode. Hold OK in either list to choose an episode or search again. Returning to a list restores focus. The player remembers your choice of seven speeds from 0.5× to 2×.
+
 ## 0.1.2
 
 - 默认记住密码，冷启动时自动连接上次登录成功的服务器。可取消连接或关闭记忆。

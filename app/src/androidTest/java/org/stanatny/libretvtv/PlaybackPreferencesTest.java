@@ -12,6 +12,7 @@ import org.junit.Before;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 
+import static org.junit.Assert.assertArrayEquals;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
@@ -93,6 +94,48 @@ public final class PlaybackPreferencesTest {
         playback.setQualityMode("quality");
         assertTrue(playback.autoNextEnabled());
         assertTrue(playback.parameters().forceHighestSupportedBitrate);
+    }
+
+    @Test public void speedDefaultsToNormalAndEveryMenuChoicePersists() {
+        assertEquals(1f, playback.playbackSpeed(), 0f);
+        float[] expected = {0.5f, 0.75f, 1f, 1.25f, 1.5f, 1.75f, 2f};
+        float[] menu = PlaybackPreferences.playbackSpeeds();
+        assertArrayEquals(expected, menu, 0f);
+        menu[0] = 4f;
+        assertArrayEquals(expected, PlaybackPreferences.playbackSpeeds(), 0f);
+        for (float speed : expected) {
+            playback.setPlaybackSpeed(speed);
+            assertEquals(speed, new PlaybackPreferences(isolatedContext).playbackSpeed(), 0f);
+        }
+    }
+
+    @Test public void unsupportedOrCorruptSpeedsFallBackToNormal() {
+        for (float speed : new float[]{0f, -1f, 1.1f, 3f, Float.NaN, Float.POSITIVE_INFINITY}) {
+            playback.setPlaybackSpeed(1.5f);
+            playback.setPlaybackSpeed(speed);
+            assertEquals(1f, playback.playbackSpeed(), 0f);
+        }
+        assertTrue(preferences.edit().putFloat("playback_speed", 9f).commit());
+        assertEquals(1f, playback.playbackSpeed(), 0f);
+        assertTrue(preferences.edit().putString("playback_speed", "wrong-type").commit());
+        assertEquals(1f, playback.playbackSpeed(), 0f);
+        playback.setPlaybackSpeed(1.25f);
+        assertEquals(1.25f, playback.playbackSpeed(), 0f);
+    }
+
+    @Test public void playbackSpeedIsIndependentOfAutoplaySubtitlesAndQuality() {
+        playback.setAutoNextEnabled(false);
+        playback.setSubtitlesEnabled(false);
+        playback.setQualityMode("smooth");
+        playback.setPlaybackSpeed(1.75f);
+        PlaybackPreferences reopened = new PlaybackPreferences(isolatedContext);
+        assertFalse(reopened.autoNextEnabled());
+        assertFalse(reopened.subtitlesEnabled());
+        assertEquals("smooth", reopened.qualityMode());
+        reopened.setAutoNextEnabled(true);
+        reopened.setSubtitlesEnabled(true);
+        reopened.setQualityMode("quality");
+        assertEquals(1.75f, playback.playbackSpeed(), 0f);
     }
 
     @Test public void allQualityModesArePersistent() {

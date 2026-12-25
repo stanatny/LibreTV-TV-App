@@ -19,6 +19,9 @@ public final class PlaybackPreferences {
     private static final String SUBTITLES = "subtitles_enabled";
     private static final String QUALITY = "quality_mode";
     private static final String AUTO_NEXT = "auto_next_enabled";
+    private static final String SPEED = "playback_speed";
+    private static final float NORMAL_SPEED = 1f;
+    private static final float[] SPEEDS = {0.5f, 0.75f, NORMAL_SPEED, 1.25f, 1.5f, 1.75f, 2f};
     private static final Object LOCK = new Object();
 
     private final SharedPreferences preferences;
@@ -59,6 +62,32 @@ public final class PlaybackPreferences {
                 throw new IllegalStateException("无法保存联播设置，请重试。");
             }
         }
+    }
+
+    public static float[] playbackSpeeds() {
+        return SPEEDS.clone();
+    }
+
+    public float playbackSpeed() {
+        synchronized (LOCK) {
+            try { return normalizeSpeed(preferences.getFloat(SPEED, NORMAL_SPEED)); }
+            catch (ClassCastException ignored) { return NORMAL_SPEED; }
+        }
+    }
+
+    public void setPlaybackSpeed(float speed) {
+        synchronized (LOCK) {
+            if (!preferences.edit().putFloat(SPEED, normalizeSpeed(speed)).commit()) {
+                throw new IllegalStateException("无法保存播放倍速，请重试。");
+            }
+        }
+    }
+
+    private static float normalizeSpeed(float speed) {
+        for (float option : SPEEDS) {
+            if (speed == option) return option;
+        }
+        return NORMAL_SPEED;
     }
 
     public String qualityMode() {

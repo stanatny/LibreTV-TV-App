@@ -6,6 +6,7 @@ import android.content.SharedPreferences;
 import android.util.Base64;
 import androidx.test.ext.junit.runners.AndroidJUnit4;
 import androidx.test.platform.app.InstrumentationRegistry;
+import org.json.JSONArray;
 import org.json.JSONObject;
 import org.junit.After;
 import org.junit.Before;
@@ -17,22 +18,26 @@ import java.util.UUID;
 
 import static org.junit.Assert.*;
 
-/** Synthetic metadata only; every test redirects history into its own prefs file. */
+/** Synthetic metadata only; every test redirects both stores to isolated preferences. */
 @RunWith(AndroidJUnit4.class)
 public final class WatchHistoryTest {
     private static final String A = "http://history-a.invalid:8899";
     private static final String B = "http://history-b.invalid:8899";
     private Context context;
     private SharedPreferences testPreferences;
+    private SharedPreferences testFavorites;
     private WatchHistory history;
 
     @Before public void setUp() {
         Context target = InstrumentationRegistry.getInstrumentation().getTargetContext();
         String filename = "watch_history_test_" + UUID.randomUUID();
         testPreferences = target.getSharedPreferences(filename, Context.MODE_PRIVATE);
+        testFavorites = target.getSharedPreferences(filename + "_favorites", Context.MODE_PRIVATE);
         context = new ContextWrapper(target) {
+            @Override public Context getApplicationContext() { return this; }
             @Override public SharedPreferences getSharedPreferences(String name, int mode) {
                 if (WatchHistory.PREFERENCES_NAME.equals(name)) return testPreferences;
+                if (FavoriteStore.PREFERENCES_NAME.equals(name)) return testFavorites;
                 throw new AssertionError("Unexpected preference file requested by history");
             }
         };
@@ -41,6 +46,7 @@ public final class WatchHistoryTest {
 
     @After public void tearDown() {
         if (testPreferences != null) testPreferences.edit().clear().commit();
+        if (testFavorites != null) testFavorites.edit().clear().commit();
     }
 
     private JSONObject movie(String id) throws Exception {
@@ -97,6 +103,72 @@ public final class WatchHistoryTest {
         assertEquals("id_54", entries.get(0).getJSONObject("movie").getString("vodId"));
         assertEquals("id_5", entries.get(49).getJSONObject("movie").getString("vodId"));
         assertNull(history.find(A, "fixture_source", "id_0"));
+    }
+
+    @Test public void favoritesRetainProgressBeyondFiftyButOnlyOnTheirOwnServer() throws Exception {
+        FavoriteStore favorites = new FavoriteStore(context);
+        history.save(A, movie("saved"), 4, 17000, 60000);
+        history.save(A, movie("other"), 2, 12000, 60000);
+        favorites.add(A, movie("saved"));
+        favorites.add(B, movie("other"));
+        for (int i = 0; i < 52; i++) history.save(A, movie("new_" + i), 0, 1000, 60000);
+
+        WatchHistory reopened = new WatchHistory(context);
+        assertEquals(50, reopened.list(A).size());
+        assertEquals("new_2", reopened.list(A).get(49).getJSONObject("movie").getString("vodId"));
+        assertEquals(51, reopened.listWithFavorites(A).size());
+        JSONObject saved = reopened.find(A, "fixture_source", "saved");
+        assertEquals(4, saved.getInt("episodeIndex"));
+        assertEquals(17000, saved.getLong("positionMs"));
+        assertNull(reopened.find(A, "fixture_source", "other"));
+        reopened.save(A, movie("saved"), 5, 5000, 60000);
+        assertEquals(50, reopened.listWithFavorites(A).size());
+        assertEquals(5, reopened.list(A).get(0).getInt("episodeIndex"));
+    }
+
+    @Test public void unfavoritingDropsOnlyOlderProgressAndClearHistoryForgetsAllPositions() throws Exception {
+        FavoriteStore favorites = new FavoriteStore(context);
+        for (String id : new String[]{"old", "older", "recent"}) {
+            favorites.add(A, movie(id));
+            history.save(A, movie(id), 2, 12000, 60000);
+        }
+        for (int i = 0; i < 49; i++) history.save(A, movie("new_" + i), 0, 1000, 60000);
+        assertEquals(52, history.listWithFavorites(A).size());
+        favorites.remove(A, movie("old"));
+        assertNull(history.find(A, "fixture_source", "old"));
+        assertNotNull(history.find(A, "fixture_source", "older"));
+        favorites.remove(A, movie("recent"));
+        assertNotNull(history.find(A, "fixture_source", "recent"));
+        assertEquals(50, history.list(A).size());
+        history.clear(A);
+        assertTrue(new WatchHistory(context).listWithFavorites(A).isEmpty());
+        assertTrue(favorites.contains(A, movie("older")));
+    }
+
+    @Test public void allTwoHundredFavoritesCanCoexistWithFiftyRecentTitles() throws Exception {
+        FavoriteStore favorites = new FavoriteStore(context);
+        JSONArray saved = new JSONArray();
+        JSONArray positions = new JSONArray();
+        for (int i = 0; i < 250; i++) {
+            JSONObject item = movie("item_" + i);
+            if (i >= 50) saved.put(item);
+            positions.put(new JSONObject().put("movie", item).put("updatedAt", 250 - i)
+                    .put("episodeIndex", i).put("positionMs", 20000).put("durationMs", 60000));
+        }
+        String key = "server." + Base64.encodeToString(ApiClient.normalizeBaseUrl(A).getBytes(StandardCharsets.UTF_8),
+                Base64.URL_SAFE | Base64.NO_WRAP | Base64.NO_PADDING);
+        assertTrue(testFavorites.edit().putString(key, saved.toString()).commit());
+        assertTrue(testPreferences.edit().putString(key, positions.toString()).commit());
+        history.save(A, movie("new"), 1, 8000, 60000);
+        assertEquals(250, history.listWithFavorites(A).size());
+        assertNull(history.find(A, "fixture_source", "item_49"));
+        assertEquals(249, history.find(A, "fixture_source", "item_249").getInt("episodeIndex"));
+        favorites.clear(A);
+        assertEquals(50, history.listWithFavorites(A).size());
+        assertNotNull(history.find(A, "fixture_source", "item_48"));
+        assertNull(history.find(A, "fixture_source", "item_50"));
+        history.save(A, movie("new"), 1, 10000, 60000);
+        assertEquals(50, new JSONArray(testPreferences.getString(key, "[]")).length());
     }
 
     @Test public void removeAffectsOnlyOneMovieInSelectedOrigin() throws Exception {

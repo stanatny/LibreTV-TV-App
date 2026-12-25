@@ -13,24 +13,34 @@ import java.util.Comparator;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
+import java.util.regex.Pattern;
 
 /** Device-local viewing positions, isolated by the normalized LibreTV origin. */
 public final class WatchHistory {
     public static final String PREFERENCES_NAME = "watch_history_v1";
     private static final int MAX_ENTRIES = 50;
-    private static final int MAX_STORED_CHARS = 512 * 1024;
-    private static final Object LOCK = new Object();
+    private static final int MAX_PROGRESS = MAX_ENTRIES + FavoriteStore.MAX_ENTRIES;
+    private static final int MAX_STORED_CHARS = 3 * 1024 * 1024;
+    private static final Pattern SOURCE_ID = Pattern.compile("[A-Za-z0-9_.-]{1,256}");
+    private static final Pattern VIDEO_ID = Pattern.compile("[A-Za-z0-9_-]{1,256}");
+    private static final Object LOCK = FavoriteStore.LOCK;
     private final SharedPreferences preferences;
+    private final FavoriteStore favorites;
 
     public WatchHistory(Context context) {
         if (context == null) throw new IllegalArgumentException("需要应用上下文。");
-        // Only the preferences object is retained; callers may pass an application
-        // context or a test context which redirects this one preference file.
         preferences = context.getSharedPreferences(PREFERENCES_NAME, Context.MODE_PRIVATE);
+        favorites = new FavoriteStore(context);
     }
 
     /** Latest first; every returned list/record/movie is independent of stored data. */
     public List<JSONObject> list(String server) {
+        String origin = ApiClient.normalizeBaseUrl(server);
+        synchronized (LOCK) { return readLatest(origin, MAX_ENTRIES); }
+    }
+
+    /** Includes older bookmarks' progress without exposing it in the recent list. */
+    public List<JSONObject> listWithFavorites(String server) {
         String origin = ApiClient.normalizeBaseUrl(server);
         synchronized (LOCK) { return read(origin); }
     }
@@ -56,7 +66,8 @@ public final class WatchHistory {
         JSONObject cleanMovie = sanitizeMovie(movie);
         if (cleanMovie == null) throw new IllegalArgumentException("影片信息不完整，无法保存观看记录。");
         synchronized (LOCK) {
-            List<JSONObject> previous = read(origin);
+            // Filter only after inserting the new play, when the 50th title may change.
+            List<JSONObject> previous = readLatest(origin, MAX_PROGRESS);
             long updatedAt = Math.max(0, System.currentTimeMillis());
             for (JSONObject existing : previous) {
                 long time = existing.optLong("updatedAt", 0);
@@ -73,13 +84,15 @@ public final class WatchHistory {
                         .put("durationMs", duration)
                         .put("finished", finished)
                         .put("updatedAt", updatedAt);
-                JSONArray output = new JSONArray().put(current);
+                List<JSONObject> output = new ArrayList<>();
+                output.add(current);
                 String identity = identity(cleanMovie);
                 for (JSONObject existing : previous) {
-                    if (!identity.equals(identity(existing.optJSONObject("movie"))) && output.length() < MAX_ENTRIES) {
-                        output.put(existing);
+                    if (!identity.equals(identity(existing.optJSONObject("movie")))) {
+                        output.add(existing);
                     }
                 }
+                retainFavoritesBeyondRecent(origin, output);
                 write(origin, output);
             } catch (JSONException error) {
                 throw new IllegalStateException("无法保存观看记录，请重试。");
@@ -92,10 +105,10 @@ public final class WatchHistory {
         String source = requireId(sourceKey, true);
         String id = requireId(vodId, false);
         synchronized (LOCK) {
-            JSONArray output = new JSONArray();
+            List<JSONObject> output = new ArrayList<>();
             for (JSONObject record : read(origin)) {
                 JSONObject movie = record.optJSONObject("movie");
-                if (!source.equals(movie.optString("sourceKey")) || !id.equals(movie.optString("vodId"))) output.put(record);
+                if (!source.equals(movie.optString("sourceKey")) || !id.equals(movie.optString("vodId"))) output.add(record);
             }
             write(origin, output);
         }
@@ -111,6 +124,12 @@ public final class WatchHistory {
     }
 
     private List<JSONObject> read(String origin) {
+        List<JSONObject> records = readLatest(origin, MAX_PROGRESS);
+        retainFavoritesBeyondRecent(origin, records);
+        return records;
+    }
+
+    private List<JSONObject> readLatest(String origin, int limit) {
         ArrayList<JSONObject> records = new ArrayList<>();
         try {
             String raw = preferences.getString(recordKey(origin), null);
@@ -133,13 +152,24 @@ public final class WatchHistory {
         Set<String> seen = new HashSet<>();
         for (JSONObject record : records) {
             if (seen.add(identity(record.optJSONObject("movie")))) latest.add(record);
-            if (latest.size() == MAX_ENTRIES) break;
+            if (latest.size() == limit) break;
         }
         return latest;
     }
 
-    private void write(String origin, JSONArray records) {
-        if (!preferences.edit().putString(recordKey(origin), records.toString()).commit()) {
+    private void retainFavoritesBeyondRecent(String origin, List<JSONObject> records) {
+        if (records.size() <= MAX_ENTRIES) return;
+        Set<String> ids = new HashSet<>();
+        for (JSONObject movie : favorites.list(origin)) ids.add(identity(movie));
+        for (int i = records.size() - 1; i >= MAX_ENTRIES; i--) {
+            if (!ids.contains(identity(records.get(i).optJSONObject("movie")))) records.remove(i);
+        }
+    }
+
+    private void write(String origin, List<JSONObject> records) {
+        String raw = new JSONArray(records).toString();
+        if (raw == null || raw.length() > MAX_STORED_CHARS
+                || !preferences.edit().putString(recordKey(origin), raw).commit()) {
             throw new IllegalStateException("无法保存观看记录，请重试。");
         }
     }
@@ -159,8 +189,11 @@ public final class WatchHistory {
         } catch (JSONException error) { return null; }
     }
 
-    private static JSONObject sanitizeMovie(JSONObject movie) {
-        if (movie == null) return null;
+    // Both saved lists persist the same allowlisted metadata and use the same identity.
+    static JSONObject sanitizeMovie(JSONObject movie) {
+        if (movie == null || movie.isNull("sourceKey") || movie.isNull("vodId")) return null;
+        if (!(movie.opt("sourceKey") instanceof String)
+                || !(movie.opt("vodId") instanceof String || movie.opt("vodId") instanceof Number)) return null;
         try {
             String source = requireId(movie.optString("sourceKey", ""), true);
             String id = requireId(movie.optString("vodId", ""), false);
@@ -184,7 +217,7 @@ public final class WatchHistory {
 
     private static String requireId(String value, boolean sourceKey) {
         String id = value == null ? "" : value.trim();
-        if (!id.matches(sourceKey ? "[A-Za-z0-9_.-]{1,256}" : "[A-Za-z0-9_-]{1,256}")) {
+        if (!(sourceKey ? SOURCE_ID : VIDEO_ID).matcher(id).matches()) {
             throw new IllegalArgumentException("影片标识无效，请重新选择内容。");
         }
         return id;
@@ -195,7 +228,7 @@ public final class WatchHistory {
         return duration > 0 && position > 0 && position >= Math.max(0, duration - 5000);
     }
 
-    private static String identity(JSONObject movie) {
+    static String identity(JSONObject movie) {
         return movie.optString("sourceKey") + "\n" + movie.optString("vodId");
     }
 

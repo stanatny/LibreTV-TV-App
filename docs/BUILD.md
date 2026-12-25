@@ -36,9 +36,9 @@ Apple Silicon 上若 Gradle 下载的 AAPT2 无法执行，可改用 SDK 内的�
 
 ## 测试 · Tests
 
-单元测试用本机模拟服务验证登录、Cookie 边界、搜索与详情。启动 Android TV 模拟器或连接测试设备后，可运行以下命令验证密钥存储、搜索历史、观看历史和播放偏好。测试不需要真实账号。
+单元测试用本机模拟服务验证登录、Cookie 边界、搜索与详情。启动 Android TV 模拟器或连接测试设备后，可运行以下命令检查密钥存储、搜索和观看历史、按服务器隔离的收藏，以及倍速等播放偏好。测试不需要真实账号。
 
-Unit tests use a loopback server for sign-in, cookie isolation, search and details. Start an Android TV emulator or connect a test device to exercise Keystore, histories and playback preferences. The tests require no real account.
+Unit tests use a loopback server for sign-in, cookie isolation, search and details. Start an Android TV emulator or connect a test device to check Keystore, search and watch histories, per-server favorites, playback speed and other preferences. The tests require no real account.
 
 ```sh
 ./gradlew :app:connectedDebugAndroidTest
@@ -61,6 +61,14 @@ python3 scripts/fixture_server.py --media .local/media
 
 In the emulator, enter `http://10.0.2.2:18999` and the dummy password `fixture-pass`. Search for any title to try direct playback, proxy fallback and extensionless HLS with the generated silent video. Stop the server with Ctrl+C.
 
+**手动检查收藏与续播 · Check favorites and resume**
+
+| 操作与预期结果 | Steps and expected behavior |
+| --- | --- |
+| 在搜索结果上长按确认键收藏。打开第一集，将倍速改成 1.25×，播放约 15 秒后返回。 | Hold OK on a search result to save it. Open episode one, set the speed to 1.25× and play for about 15 seconds before going back. |
+| 重新打开应用，从「我的收藏」选择这部剧。检查是否从上次进度继续播放，倍速是否仍为 1.25×。 | Restart the app and select the title in Favorites. Check that the episode resumes near the saved position at 1.25×. |
+| 在「最近观看」里清空测试服务器的观看记录。检查收藏仍在，打开时应进入选集页。 | Clear watch history for the test server in Recently watched. Check that the title remains in Favorites and opens the episode picker. |
+
 ## 自动检查 · Automation
 
 运行 `./scripts/check.sh` 可执行单元测试、Android lint、调试包和设备测试包的构建。设备测试需另行运行。仓库提供[可选的 GitHub Actions 工作流](ci/android.yml)，默认不运行。要在维护的仓库中启用它，请将模板复制到 `.github/workflows/android.yml`，再用有工作流写入权限的账号提交。
@@ -81,6 +89,8 @@ By default, `./gradlew :app:assembleRelease` produces an unsigned APK. Sign your
 | [ApiClient](../app/src/main/java/org/stanatny/libretvtv/ApiClient.java) | 服务端请求与内存会话 · Server requests and in-memory sessions |
 | [ScopedHttpDataSource](../app/src/main/java/org/stanatny/libretvtv/ScopedHttpDataSource.java) | 媒体请求与重定向 · Media requests and redirects |
 | [CredentialStore](../app/src/main/java/org/stanatny/libretvtv/CredentialStore.java) | 加密密码存储 · Encrypted credential storage |
+| [FavoriteStore](../app/src/main/java/org/stanatny/libretvtv/FavoriteStore.java) | 按服务器保存和去重的收藏 · Per-server favorites and duplicate checks |
+| [LibraryEntry](../app/src/main/java/org/stanatny/libretvtv/LibraryEntry.java) | 将收藏与观看进度关联 · Match favorites to watch progress |
 | [SearchHistory](../app/src/main/java/org/stanatny/libretvtv/SearchHistory.java) / [WatchHistory](../app/src/main/java/org/stanatny/libretvtv/WatchHistory.java) | 按服务器隔离的本机历史 · Per-server local history |
-| [PlaybackPreferences](../app/src/main/java/org/stanatny/libretvtv/PlaybackPreferences.java) | 联播、字幕与画质 · Autoplay, subtitles and quality |
+| [PlaybackPreferences](../app/src/main/java/org/stanatny/libretvtv/PlaybackPreferences.java) | 倍速、联播、字幕与画质 · Speed, autoplay, subtitles and quality |
 | [test](../app/src/test) / [androidTest](../app/src/androidTest) | 本机单元测试与设备测试 · JVM and instrumented tests |
