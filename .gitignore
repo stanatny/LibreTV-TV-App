@@ -1,0 +1,38 @@
+# Local settings, tooling and generated files
+.local/
+.gradle/
+.kotlin/
+.idea/
+*.iml
+local.properties
+**/build/
+captures/
+.externalNativeBuild/
+.cxx/
+.DS_Store
+__pycache__/
+*.py[cod]
+*.log
+
+# Credentials and private configuration
+.env
+.env.*
+*.jks
+*.keystore
+*.p12
+*.pem
+*.key
+signing.properties
+keystore.properties
+key.properties
+google-services.json
+
+# Build and test artifacts
+*.apk
+*.aab
+*.apks
+*.idsig
+*.hprof
+*.m3u8
+*.ts
+*.mp4

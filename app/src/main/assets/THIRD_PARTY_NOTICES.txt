@@ -1,0 +1,88 @@
+THIRD-PARTY SOFTWARE NOTICES
+LibreTV 客厅版 / LibreTV TV App
+
+This application includes or depends on the open-source libraries listed below.
+Library copyrights remain with their respective authors. This notice does not
+change any upstream license or imply endorsement by the upstream projects.
+
+The release runtime dependency graph was resolved from the local Gradle cache.
+All listed artifacts declare Apache License 2.0 in their published Maven POMs,
+including the inherited Guava parent POM declarations. The complete license is
+provided in assets/licenses/Apache-2.0.txt. Unmodified upstream license files for
+Media3, Guava and Kotlin are also included in that directory.
+
+Some annotation classes and empty compatibility artifacts may be removed by
+release optimization. The Kotlin BOM is dependency metadata, not packaged code,
+and is not listed as an embedded runtime library below.
+
+ANDROIDX / ANDROID OPEN SOURCE PROJECT
+Authors/licensors: The Android Open Source Project and respective contributors.
+License: Apache License 2.0.
+Project: https://developer.android.com/jetpack/androidx
+Media3 source and license: https://github.com/androidx/media/tree/1.8.1
+Full Media3 license: licenses/AndroidX-Media3-1.8.1-LICENSE.txt
+
+  androidx.annotation:annotation:1.6.0
+  androidx.annotation:annotation-experimental:1.3.1
+  androidx.annotation:annotation-jvm:1.6.0
+  androidx.arch.core:core-common:2.1.0
+  androidx.arch.core:core-runtime:2.1.0
+  androidx.collection:collection:1.2.0
+  androidx.concurrent:concurrent-futures:1.0.0
+  androidx.core:core:1.8.0
+  androidx.core:core-ktx:1.5.0
+  androidx.customview:customview:1.0.0
+  androidx.customview:customview-poolingcontainer:1.0.0
+  androidx.exifinterface:exifinterface:1.3.6
+  androidx.lifecycle:lifecycle-common:2.3.1
+  androidx.lifecycle:lifecycle-runtime:2.3.1
+  androidx.media3:media3-common:1.8.1
+  androidx.media3:media3-container:1.8.1
+  androidx.media3:media3-database:1.8.1
+  androidx.media3:media3-datasource:1.8.1
+  androidx.media3:media3-decoder:1.8.1
+  androidx.media3:media3-exoplayer:1.8.1
+  androidx.media3:media3-exoplayer-hls:1.8.1
+  androidx.media3:media3-extractor:1.8.1
+  androidx.media3:media3-ui:1.8.1
+  androidx.recyclerview:recyclerview:1.3.0
+  androidx.versionedparcelable:versionedparcelable:1.1.1
+
+GUAVA AND COMPATIBILITY LIBRARIES
+Authors/licensors: Google and respective contributors.
+License: Apache License 2.0.
+Project and license: https://github.com/google/guava/tree/v33.3.1
+Full Guava license: licenses/Guava-33.3.1-LICENSE.txt
+Guava parent POM license declarations apply to failureaccess and the empty
+listenablefuture conflict-avoidance artifact as published.
+
+  com.google.guava:failureaccess:1.0.2
+  com.google.guava:guava:33.3.1-android
+  com.google.guava:listenablefuture:9999.0-empty-to-avoid-conflict-with-guava
+
+KOTLIN STANDARD LIBRARY AND JETBRAINS ANNOTATIONS
+Authors/licensors: JetBrains s.r.o. and respective authors and contributors.
+License: Apache License 2.0.
+Kotlin project and license: https://github.com/JetBrains/kotlin/tree/v1.8.0
+Annotations project: https://github.com/JetBrains/java-annotations
+Full Kotlin license: licenses/Kotlin-1.8.0-LICENSE.txt
+The included components are runtime libraries and annotations; the Kotlin
+compiler is a build tool and is not packaged as part of this application.
+
+  org.jetbrains:annotations:13.0
+  org.jetbrains.kotlin:kotlin-stdlib:1.8.0
+  org.jetbrains.kotlin:kotlin-stdlib-common:1.8.0
+
+LICENSE TEXT SOURCES
+Apache License 2.0:
+  https://www.apache.org/licenses/LICENSE-2.0.txt
+Media3 1.8.1:
+  https://raw.githubusercontent.com/androidx/media/1.8.1/LICENSE
+Guava v33.3.1:
+  https://raw.githubusercontent.com/google/guava/v33.3.1/LICENSE
+Kotlin v1.8.0:
+  https://raw.githubusercontent.com/JetBrains/kotlin/v1.8.0/license/LICENSE.txt
+
+This client connects to a separately deployed LibreTV server. It does not embed
+the LibreTV web server, web interface, third-party media, or third-party sources.
+LibreTV project: https://github.com/LibreSpark/LibreTV

@@ -1,0 +1,80 @@
+# 构建、安装与测试 · Build, install and test
+
+[中文首页](../README.md) · [English overview](../README.en.md)
+
+## 环境 · Requirements
+
+- JDK 17
+- Android SDK Platform 35 + Build Tools 35.0.0
+- Android SDK Platform Tools（安装和设备测试 · installation and device tests）
+
+设置 `ANDROID_HOME` 指向 Android SDK，或在仓库根目录的 `local.properties` 中设置 `sdk.dir`。首次构建需要联网下载 Gradle 和依赖。仓库自带 Gradle 8.9 Wrapper，无需系统 Gradle。Windows 上用 `gradlew.bat` 替换 `./gradlew`。
+
+Set `ANDROID_HOME` to the Android SDK, or set `sdk.dir` in a local `local.properties` file. The first build downloads Gradle and dependencies. The bundled Gradle 8.9 Wrapper handles the build. On Windows, replace `./gradlew` with `gradlew.bat`.
+
+## 调试版 · Debug build
+
+```sh
+git clone https://github.com/stanatny/LibreTV-TV-App.git
+cd LibreTV-TV-App
+./gradlew :app:testDebugUnitTest :app:lintDebug :app:assembleDebug
+```
+
+将 `app/build/outputs/apk/debug/app-debug.apk` 复制到 U 盘，通过电视文件管理器安装。若已连接一台调试设备，也可用以下命令。调试版的包名带 `.debug`，可以与正式版并存，数据分开保存。
+
+Copy `app/build/outputs/apk/debug/app-debug.apk` to USB and open it with the TV file manager. With a single authorized ADB device, you can also install from the command line. The debug package uses the `.debug` suffix and keeps its data separate from the release app.
+
+```sh
+adb install -r app/build/outputs/apk/debug/app-debug.apk
+```
+
+Apple Silicon 上若 Gradle 下载的 AAPT2 无法执行，可改用 SDK 内的工具。On Apple Silicon, if the AAPT2 binary downloaded by Gradle cannot run, use the SDK copy.
+
+```sh
+./gradlew "-Pandroid.aapt2FromMavenOverride=$ANDROID_HOME/build-tools/35.0.0/aapt2" :app:assembleDebug
+```
+
+## 测试 · Tests
+
+单元测试用本机模拟服务验证登录、Cookie 边界、搜索与详情。启动 Android TV 模拟器或连接测试设备后，可运行以下命令验证密钥存储、搜索历史、观看历史和播放偏好。测试不需要真实账号。
+
+Unit tests use a loopback server for sign-in, cookie isolation, search and details. Start an Android TV emulator or connect a test device to exercise Keystore, histories and playback preferences. The tests require no real account.
+
+```sh
+./gradlew :app:connectedDebugAndroidTest
+```
+
+**本地演示 · Local demo**
+
+在安装了 Python 3 和带 libx264 的 FFmpeg 的主机上，从仓库根目录运行以下命令。测试服务仅在主机回环地址监听，Android 模拟器通过 `10.0.2.2` 访问。不要将示例地址用于实体电视。
+
+Run the following from the repository root with Python 3 and FFmpeg with libx264. The fixture listens on host loopback. The Android emulator reaches it via `10.0.2.2`. This address is specific to the emulator.
+
+```sh
+mkdir -p .local/media
+ffmpeg -f lavfi -i color=c=0x204b55:s=640x360:r=24 -t 60 -an -c:v libx264 -g 48 -pix_fmt yuv420p \
+  -f hls -hls_time 2 -hls_playlist_type vod -hls_segment_filename '.local/media/segment_%03d.ts' .local/media/test.m3u8
+python3 scripts/fixture_server.py --media .local/media
+```
+
+模拟器内输入 `http://10.0.2.2:18999` 和测试密码 `fixture-pass`，搜索任意片名，即可用本地生成的无声视频检查直连、代理回退和无扩展名 HLS。按 Ctrl+C 停止测试服务。
+
+In the emulator, enter `http://10.0.2.2:18999` and the dummy password `fixture-pass`. Search for any title to try direct playback, proxy fallback and extensionless HLS with the generated silent video. Stop the server with Ctrl+C.
+
+## 正式版 · Release build
+
+`./gradlew :app:assembleRelease` 默认生成未签名的 APK。发布自有版本时可使用 Android Studio 的签名向导，或在已忽略的 `.local/signing.properties` 中设置 `storeFile`（相对项目根目录或绝对路径）、`storePassword`、`keyAlias` 和 `keyPassword`。请妥善保留密钥和密码。同一包名的覆盖安装需要相同签名。
+
+By default, `./gradlew :app:assembleRelease` produces an unsigned APK. Sign your own build in Android Studio or provide `storeFile` (absolute or relative to the project root), `storePassword`, `keyAlias` and `keyPassword` in the ignored `.local/signing.properties`. Keep the key and passwords private. Updating an installed package requires the same signing identity.
+
+## 源码导览 · Source map
+
+| 位置 · Location | 职责 · Purpose |
+| --- | --- |
+| [MainActivity](../app/src/main/java/org/stanatny/libretvtv/MainActivity.java) | 界面、遥控器和播放生命周期 · Screens, remote input and player lifecycle |
+| [ApiClient](../app/src/main/java/org/stanatny/libretvtv/ApiClient.java) | 服务端请求与内存会话 · Server requests and in-memory sessions |
+| [ScopedHttpDataSource](../app/src/main/java/org/stanatny/libretvtv/ScopedHttpDataSource.java) | 媒体请求与重定向 · Media requests and redirects |
+| [CredentialStore](../app/src/main/java/org/stanatny/libretvtv/CredentialStore.java) | 加密密码存储 · Encrypted credential storage |
+| [SearchHistory](../app/src/main/java/org/stanatny/libretvtv/SearchHistory.java) / [WatchHistory](../app/src/main/java/org/stanatny/libretvtv/WatchHistory.java) | 按服务器隔离的本机历史 · Per-server local history |
+| [PlaybackPreferences](../app/src/main/java/org/stanatny/libretvtv/PlaybackPreferences.java) | 联播、字幕与画质 · Autoplay, subtitles and quality |
+| [test](../app/src/test) / [androidTest](../app/src/androidTest) | 本机单元测试与设备测试 · JVM and instrumented tests |
