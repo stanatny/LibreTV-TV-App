@@ -2,6 +2,8 @@
 
 欢迎用中文或英文提交问题和拉取请求。Choose either Chinese or English for issues and pull requests.
 
+[社区行为准则 · Code of Conduct](CODE_OF_CONDUCT.md)
+
 ## 中文
 
 1. 先搜索[现有问题](https://github.com/stanatny/LibreTV-TV-App/issues)。报告故障时请写明应用和服务端版本、电视型号、Android 版本，以及从哪个页面开始、按了哪些键、焦点去了哪里。安全问题请按[安全政策](SECURITY.md)私下报告。

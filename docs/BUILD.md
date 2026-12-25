@@ -61,6 +61,12 @@ python3 scripts/fixture_server.py --media .local/media
 
 In the emulator, enter `http://10.0.2.2:18999` and the dummy password `fixture-pass`. Search for any title to try direct playback, proxy fallback and extensionless HLS with the generated silent video. Stop the server with Ctrl+C.
 
+## 自动检查 · Automation
+
+运行 `./scripts/check.sh` 可执行单元测试、Android lint、调试包和设备测试包的构建。设备测试需另行运行。仓库提供[可选的 GitHub Actions 工作流](ci/android.yml)，默认不运行。要在维护的仓库中启用它，请将模板复制到 `.github/workflows/android.yml`，再用有工作流写入权限的账号提交。
+
+Run `./scripts/check.sh` for JVM tests, Android lint and both debug APK builds. Run device tests separately. The [optional GitHub Actions template](ci/android.yml) is inactive in this location. To enable it in a repository you maintain, copy it to `.github/workflows/android.yml` and commit it with workflow write access.
+
 ## 正式版 · Release build
 
 `./gradlew :app:assembleRelease` 默认生成未签名的 APK。发布自有版本时可使用 Android Studio 的签名向导，或在已忽略的 `.local/signing.properties` 中设置 `storeFile`（相对项目根目录或绝对路径）、`storePassword`、`keyAlias` 和 `keyPassword`。请妥善保留密钥和密码。同一包名的覆盖安装需要相同签名。
