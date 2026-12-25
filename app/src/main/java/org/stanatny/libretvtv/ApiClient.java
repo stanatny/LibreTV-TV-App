@@ -41,7 +41,7 @@ public final class ApiClient {
 
     public static String normalizeBaseUrl(String input) throws IllegalArgumentException {
         if (input == null || input.trim().isEmpty()) {
-            throw new IllegalArgumentException("请输入 LibreTV 服务器地址。");
+            throw ClientError.SERVER_ADDRESS.input();
         }
         try {
             String address = input.trim();
@@ -50,21 +50,21 @@ public final class ApiClient {
             String scheme = uri.getScheme();
             if (scheme == null || (!scheme.equalsIgnoreCase("http")
                     && !scheme.equalsIgnoreCase("https"))) {
-                throw new IllegalArgumentException("服务器地址必须以 http:// 或 https:// 开头。");
+                throw ClientError.SERVER_SCHEME.input();
             }
             if (uri.getHost() == null || uri.getHost().isEmpty()
                     || uri.getRawUserInfo() != null
                     || uri.getRawQuery() != null || uri.getRawFragment() != null
                     || uri.getRawAuthority() == null || uri.getRawAuthority().endsWith(":")) {
-                throw new IllegalArgumentException("请输入有效的服务器根地址，不要包含账号、查询参数或片段。");
+                throw ClientError.SERVER_ROOT.input();
             }
             String path = uri.getRawPath();
             if (path != null && !path.isEmpty() && !path.equals("/")) {
-                throw new IllegalArgumentException("请输入服务器根地址，不要包含页面或 API 路径。");
+                throw ClientError.SERVER_PATH.input();
             }
             int port = uri.getPort();
             if (port == 0 || port > 65535 || port < -1) {
-                throw new IllegalArgumentException("服务器端口必须在 1 到 65535 之间。");
+                throw ClientError.SERVER_PORT.input();
             }
             scheme = scheme.toLowerCase(Locale.US);
             if ((scheme.equals("http") && port == 80)
@@ -74,7 +74,7 @@ public final class ApiClient {
             return new URI(scheme, null, uri.getHost().toLowerCase(Locale.US), port,
                     null, null, null).toASCIIString();
         } catch (URISyntaxException error) {
-            throw new IllegalArgumentException("服务器地址格式不正确，请检查主机名和端口。");
+            throw ClientError.SERVER_FORMAT.input();
         }
     }
 
@@ -88,14 +88,14 @@ public final class ApiClient {
 
     public synchronized void login(String password) throws Exception {
         if (password == null || password.isEmpty()) {
-            throw new IllegalArgumentException("请输入访问密码。");
+            throw ClientError.PASSWORD.input();
         }
         clearSession();
         try {
             JSONObject result = request("POST", "/api/auth",
                     new JSONObject().put("password", password));
             if (!result.optBoolean("success", false)) {
-                throw new ApiFailure("登录未成功，请检查访问密码后重试。");
+                throw ClientError.SIGN_IN.request();
             }
             String header = cookieHeader(baseUri.resolve("/api/status"));
             boolean hasSession = false;
@@ -107,7 +107,7 @@ public final class ApiClient {
                 }
             }
             if (!hasSession) {
-                throw new ApiFailure("服务器未返回可用的登录会话，请检查服务配置。");
+                throw ClientError.SESSION.request();
             }
         } catch (Exception error) {
             clearSession();
@@ -117,10 +117,10 @@ public final class ApiClient {
 
     public JSONObject search(String keyword, JSONArray sources) throws Exception {
         if (keyword == null || keyword.trim().isEmpty()) {
-            throw new IllegalArgumentException("请输入搜索关键词。");
+            throw ClientError.QUERY.input();
         }
         if (sources == null || sources.length() == 0) {
-            throw new IllegalArgumentException("请先选择至少一个点播源。");
+            throw ClientError.SOURCES.input();
         }
         return request("POST", "/api/search", new JSONObject()
                 .put("wd", keyword.trim()).put("sources", sources).put("filterAdult", true));
@@ -128,7 +128,7 @@ public final class ApiClient {
 
     public JSONObject detail(JSONObject source, String vodId) throws Exception {
         if (source == null || vodId == null || vodId.trim().isEmpty()) {
-            throw new IllegalArgumentException("影片信息不完整，请重新选择搜索结果。");
+            throw ClientError.MOVIE.input();
         }
         return request("GET", "/api/detail?id=" + encode(vodId.trim())
                 + "&source=" + encode(source.toString()), null);
@@ -136,7 +136,7 @@ public final class ApiClient {
 
     public String proxyUrl(String mediaUrl) {
         if (mediaUrl == null || mediaUrl.trim().isEmpty()) {
-            throw new IllegalArgumentException("媒体地址为空，请尝试其他来源。");
+            throw ClientError.MEDIA_MISSING.input();
         }
         String target = mediaUrl.trim();
         try {
@@ -144,10 +144,10 @@ public final class ApiClient {
             String scheme = uri.getScheme();
             if (uri.getHost() == null || uri.getRawUserInfo() != null || scheme == null
                     || (!scheme.equalsIgnoreCase("http") && !scheme.equalsIgnoreCase("https"))) {
-                throw new IllegalArgumentException("媒体地址格式不受支持，请尝试其他来源。");
+                throw ClientError.MEDIA_UNSUPPORTED.input();
             }
         } catch (URISyntaxException error) {
-            throw new IllegalArgumentException("媒体地址格式不正确，请尝试其他来源。");
+            throw ClientError.MEDIA_INVALID.input();
         }
         return baseUrl + "/api/proxy?url=" + encode(target);
     }
@@ -235,10 +235,10 @@ public final class ApiClient {
                 synchronized (sessionLock) {
                     if (generation == sessionGeneration) clearSession();
                 }
-                throw new ApiFailure(401, "未登录、密码不正确或登录已过期，请重新登录。");
+                throw ClientError.UNAUTHORIZED.request(code);
             }
             if (code >= 300 && code < 400) {
-                throw new ApiFailure("服务器返回重定向，请使用最终的 LibreTV 服务根地址。");
+                throw ClientError.REDIRECT.request(code);
             }
             if (code < 200 || code >= 300) throw httpFailure(code);
             synchronized (sessionLock) {
@@ -258,14 +258,14 @@ public final class ApiClient {
                 bytes = readBounded(input);
             }
             return new JSONObject(new String(bytes, StandardCharsets.UTF_8));
-        } catch (ApiFailure error) {
+        } catch (ClientError.Request error) {
             throw error;
         } catch (SocketTimeoutException error) {
-            throw new IOException("连接或读取服务器超时，请检查电视与服务器的网络后重试。");
+            throw ClientError.TIMEOUT.request();
         } catch (JSONException error) {
-            throw new IOException("服务器返回的数据格式不正确，请确认地址指向 LibreTV 服务。");
+            throw ClientError.BAD_RESPONSE.request();
         } catch (IOException error) {
-            throw new IOException("无法读取 LibreTV 服务，请检查服务器地址、服务状态和局域网连接。");
+            throw ClientError.UNREACHABLE.request();
         } finally {
             if (connection != null) connection.disconnect();
         }
@@ -277,41 +277,30 @@ public final class ApiClient {
         int count;
         while ((count = input.read(buffer)) != -1) {
             if (output.size() > MAX_RESPONSE_BYTES - count) {
-                throw new ApiFailure("服务器返回的数据过大，请减少搜索范围后重试。");
+                throw ClientError.RESPONSE_LARGE.request();
             }
             output.write(buffer, 0, count);
         }
         return output.toByteArray();
     }
 
-    private static ApiFailure httpFailure(int code) {
-        if (code == 400) return new ApiFailure("请求参数无效，请检查输入或数据源配置。");
-        if (code == 403) return new ApiFailure("服务器拒绝了请求，请检查服务配置。");
-        if (code == 404) return new ApiFailure("找不到 LibreTV 接口，请检查服务器地址和版本。");
-        if (code == 429) return new ApiFailure("请求过于频繁，请稍后重试。");
-        return new ApiFailure("LibreTV 服务暂时不可用（HTTP " + code + "），请稍后重试。");
+    private static ClientError.Request httpFailure(int code) {
+        if (code == 400) return ClientError.BAD_REQUEST.request(code);
+        if (code == 403) return ClientError.FORBIDDEN.request(code);
+        if (code == 404) return ClientError.NOT_FOUND.request(code);
+        if (code == 429) return ClientError.RATE_LIMIT.request(code);
+        return ClientError.HTTP.request(code);
     }
 
     private static String encode(String value) {
         try {
             return URLEncoder.encode(value, "UTF-8");
         } catch (java.io.UnsupportedEncodingException impossible) {
-            throw new IllegalStateException("当前设备不支持 UTF-8 编码。");
+            throw new IllegalStateException("UTF-8 unavailable");
         }
     }
 
     public static boolean isUnauthorized(Throwable error) {
-        return error instanceof ApiFailure && ((ApiFailure) error).statusCode == 401;
-    }
-
-    private static final class ApiFailure extends IOException {
-        final int statusCode;
-        ApiFailure(String message) {
-            this(0, message);
-        }
-        ApiFailure(int statusCode, String message) {
-            super(message);
-            this.statusCode = statusCode;
-        }
+        return ClientError.of(error) == ClientError.UNAUTHORIZED;
     }
 }

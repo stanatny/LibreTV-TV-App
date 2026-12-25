@@ -41,13 +41,13 @@ public final class FavoriteStore {
     public void add(String server, JSONObject movie) {
         String key = recordKey(server);
         JSONObject clean = WatchHistory.sanitizeMovie(movie);
-        if (clean == null) throw new IllegalArgumentException("影片信息不完整，无法收藏。");
+        if (clean == null) throw ClientError.FAVORITE_ADD.input();
         synchronized (LOCK) {
             List<JSONObject> items = read(key);
             int index = indexOf(items, clean);
             if (index >= 0) items.remove(index);
             if (items.size() >= MAX_ENTRIES) {
-                throw new IllegalStateException("收藏已达 " + MAX_ENTRIES + " 部，请先移除其他收藏。");
+                throw ClientError.FAVORITES_FULL.storage();
             }
             items.add(0, clean);
             write(key, items);
@@ -57,7 +57,7 @@ public final class FavoriteStore {
     public void remove(String server, JSONObject movie) {
         String key = recordKey(server);
         JSONObject clean = WatchHistory.sanitizeMovie(movie);
-        if (clean == null) throw new IllegalArgumentException("影片信息不完整，无法取消收藏。");
+        if (clean == null) throw ClientError.FAVORITE_REMOVE.input();
         synchronized (LOCK) {
             List<JSONObject> items = read(key);
             int index = indexOf(items, clean);
@@ -71,7 +71,7 @@ public final class FavoriteStore {
         String key = recordKey(server);
         synchronized (LOCK) {
             if (!preferences.edit().remove(key).commit()) {
-                throw new IllegalStateException("无法清空收藏，请重试。");
+                throw ClientError.FAVORITES_CLEAR.storage();
             }
         }
     }
@@ -100,11 +100,11 @@ public final class FavoriteStore {
         else {
             String raw = new JSONArray(items).toString();
             if (raw == null || raw.length() > MAX_STORED_CHARS) {
-                throw new IllegalStateException("收藏数据过大，无法保存。");
+                throw ClientError.FAVORITES_LARGE.storage();
             }
             editor.putString(key, raw);
         }
-        if (!editor.commit()) throw new IllegalStateException("无法保存收藏，请重试。");
+        if (!editor.commit()) throw ClientError.FAVORITES_SAVE.storage();
     }
 
     private static int indexOf(List<JSONObject> items, JSONObject movie) {

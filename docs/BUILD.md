@@ -69,6 +69,12 @@ In the emulator, enter `http://10.0.2.2:18999` and the dummy password `fixture-p
 | 重新打开应用，从「我的收藏」选择这部剧。检查是否从上次进度继续播放，倍速是否仍为 1.25×。 | Restart the app and select the title in Favorites. Check that the episode resumes near the saved position at 1.25×. |
 | 在「最近观看」里清空测试服务器的观看记录。检查收藏仍在，打开时应进入选集页。 | Clear watch history for the test server in Recently watched. Check that the title remains in Favorites and opens the episode picker. |
 
+## 检查语言切换 · Check language switching
+
+在登录页和首页各用遥控器打开「中文 / EN」。切换简体中文和英文，检查界面文字、错误提示、选集与播放控制。切换后应用应保留当前连接，重启后仍应使用选定的语言。最后选择「跟随系统」。
+
+On both the sign-in and home screens, open **中文 / EN** with the D-pad. Check the labels, error messages, episode picker and playback controls in both languages. Confirm that switching keeps the session and restarting keeps the language. Finish by selecting **System default**.
+
 ## 自动检查 · Automation
 
 运行 `./scripts/check.sh` 可执行单元测试、Android lint、调试包和设备测试包的构建。设备测试需另行运行。仓库提供[可选的 GitHub Actions 工作流](ci/android.yml)，默认不运行。要在维护的仓库中启用它，请将模板复制到 `.github/workflows/android.yml`，再用有工作流写入权限的账号提交。
@@ -86,6 +92,7 @@ By default, `./gradlew :app:assembleRelease` produces an unsigned APK. Sign your
 | 位置 · Location | 职责 · Purpose |
 | --- | --- |
 | [MainActivity](../app/src/main/java/org/stanatny/libretvtv/MainActivity.java) | 界面、遥控器和播放生命周期 · Screens, remote input and player lifecycle |
+| [AppLanguage](../app/src/main/java/org/stanatny/libretvtv/AppLanguage.java) | 语言选择，英文与中文资源分别位于 [values](../app/src/main/res/values) 和 [values-zh](../app/src/main/res/values-zh) · Language selection and localized resources |
 | [ApiClient](../app/src/main/java/org/stanatny/libretvtv/ApiClient.java) | 服务端请求与内存会话 · Server requests and in-memory sessions |
 | [ScopedHttpDataSource](../app/src/main/java/org/stanatny/libretvtv/ScopedHttpDataSource.java) | 媒体请求与重定向 · Media requests and redirects |
 | [CredentialStore](../app/src/main/java/org/stanatny/libretvtv/CredentialStore.java) | 加密密码存储 · Encrypted credential storage |

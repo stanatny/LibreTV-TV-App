@@ -27,6 +27,7 @@ import java.util.concurrent.atomic.AtomicReference;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNotEquals;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertTrue;
@@ -43,6 +44,7 @@ public final class ApiClientTest {
     private ApiClient client;
     private volatile boolean redirectStatus;
     private volatile boolean oversizedStatus;
+    private volatile int errorStatus;
     private volatile String detailRawQuery;
     private final AtomicInteger authRequests = new AtomicInteger();
     private final AtomicInteger redirectTargetRequests = new AtomicInteger();
@@ -94,7 +96,22 @@ public final class ApiClientTest {
                 fail("Expected invalid root URL to be rejected");
             } catch (IllegalArgumentException expected) {
                 assertNotNull(expected.getMessage());
+                assertNotEquals(ClientError.GENERIC, ClientError.of(expected));
             }
+        }
+    }
+
+    @Test
+    public void invalidInputHasStableReasonsAndDoesNotReflectSecrets() throws Exception {
+        assertFailure(ClientError.SERVER_ADDRESS, () -> ApiClient.normalizeBaseUrl(""));
+        assertFailure(ClientError.SERVER_PORT, () -> ApiClient.normalizeBaseUrl("example.org:0"));
+        assertFailure(ClientError.SERVER_PATH, () -> ApiClient.normalizeBaseUrl("example.org/watch"));
+        try {
+            ApiClient.normalizeBaseUrl("https://viewer:" + PASSWORD + "@example.org/");
+            fail("Expected credentials in a URL to be rejected");
+        } catch (IllegalArgumentException error) {
+            assertEquals(ClientError.SERVER_ROOT, ClientError.of(error));
+            assertFalse(error.getMessage().contains(PASSWORD));
         }
     }
 
@@ -121,10 +138,10 @@ public final class ApiClientTest {
     @Test
     public void wrongPasswordClearsSessionAndDoesNotRetry() throws Exception {
         client.login(PASSWORD);
-        assertErrorContains("重新登录", () -> client.login("wrong-fixture-password"));
+        assertFailure(ClientError.UNAUTHORIZED, () -> client.login("wrong-fixture-password"));
         assertEquals(2, authRequests.get());
         assertEquals("", client.cookieHeader(URI.create(baseUrl + "/api/status")));
-        assertErrorContains("重新登录", () -> client.search("西游记", fixtureSources()));
+        assertFailure(ClientError.UNAUTHORIZED, () -> client.search("西游记", fixtureSources()));
     }
 
     @Test
@@ -183,14 +200,34 @@ public final class ApiClientTest {
     public void refusesApiRedirectWithoutRequestingTarget() throws Exception {
         client.login(PASSWORD);
         redirectStatus = true;
-        assertErrorContains("重定向", () -> client.status());
+        assertFailure(ClientError.REDIRECT, () -> client.status());
         assertEquals(0, redirectTargetRequests.get());
+    }
+
+    @Test
+    public void serverFailuresKeepStatusButNeverEchoRemoteContent() throws Exception {
+        int[] codes = {400, 401, 403, 404, 429, 503, 200};
+        ClientError[] reasons = {ClientError.BAD_REQUEST, ClientError.UNAUTHORIZED,
+                ClientError.FORBIDDEN, ClientError.NOT_FOUND, ClientError.RATE_LIMIT,
+                ClientError.HTTP, ClientError.BAD_RESPONSE};
+        for (int i = 0; i < codes.length; i++) {
+            errorStatus = codes[i];
+            try {
+                client.status();
+                fail("Expected server failure");
+            } catch (ClientError.Request error) {
+                assertEquals(reasons[i], ClientError.of(error));
+                if (codes[i] != 200) assertEquals(codes[i], error.statusCode);
+                assertEquals(codes[i] == 401, ApiClient.isUnauthorized(error));
+                assertFalse(error.getMessage().contains(PASSWORD));
+            }
+        }
     }
 
     @Test
     public void rejectsResponsesLargerThanEightMiB() throws Exception {
         oversizedStatus = true;
-        assertErrorContains("数据过大", () -> client.status());
+        assertFailure(ClientError.RESPONSE_LARGE, () -> client.status());
     }
 
     @Test
@@ -198,7 +235,7 @@ public final class ApiClientTest {
         String target = "https://cdn.invalid/fixture.m3u8?name=测试&episode=1";
         assertEquals(baseUrl + "/api/proxy?url=" + URLEncoder.encode(target, "UTF-8"),
                 client.proxyUrl(target));
-        assertErrorContains("格式", () -> client.proxyUrl("file:///synthetic/fixture"));
+        assertFailure(ClientError.MEDIA_UNSUPPORTED, () -> client.proxyUrl("file:///synthetic/fixture"));
     }
 
     private static JSONArray fixtureSources() throws Exception {
@@ -224,6 +261,7 @@ public final class ApiClientTest {
                         .addHeader("Set-Cookie", "ltv_session=" + SESSION
                                 + "; Path=/; Max-Age=7776000; HttpOnly; SameSite=Lax");
             } else if ("/api/status".equals(path)) {
+                if (errorStatus != 0) return reply(errorStatus, PASSWORD);
                 if (redirectStatus) {
                     return reply(302, "").addHeader("Location", baseUrl + "/redirect-target");
                 } else if (oversizedStatus) {
@@ -288,14 +326,12 @@ public final class ApiClientTest {
         return result;
     }
 
-    private static void assertErrorContains(String expectedText, ThrowingAction action) throws Exception {
+    private static void assertFailure(ClientError reason, ThrowingAction action) throws Exception {
         try {
             action.run();
             fail("Expected operation to fail");
         } catch (Exception expected) {
-            assertNotNull(expected.getMessage());
-            assertTrue("Expected useful error containing: " + expectedText,
-                    expected.getMessage().contains(expectedText));
+            assertEquals(reason, ClientError.of(expected));
         }
     }
 

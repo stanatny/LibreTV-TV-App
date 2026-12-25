@@ -133,7 +133,7 @@ public final class FavoriteStoreTest {
             store.add(A, movie("200"));
             fail("Adding the 201st title should report a full list");
         } catch (IllegalStateException expected) {
-            assertTrue(expected.getMessage().contains("200"));
+            assertEquals(ClientError.FAVORITES_FULL, ClientError.of(expected));
         }
         List<JSONObject> items = new FavoriteStore(context).list(A);
         assertEquals(200, items.size());

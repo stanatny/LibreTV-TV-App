@@ -31,3 +31,13 @@ Use synthetic data or samples you have permission to share. Remove server addres
 ```sh
 ./gradlew :app:connectedDebugAndroidTest
 ```
+
+## 界面文案 · Interface text
+
+在 [values](app/src/main/res/values) 中填写英文，在 [values-zh](app/src/main/res/values-zh) 中添加相同键名的简体中文。保留格式参数编号，并在两种语言下检查遥控器焦点和文字是否完整显示。
+
+Add English text in [values](app/src/main/res/values) and Simplified Chinese in [values-zh](app/src/main/res/values-zh). Keep argument numbers consistent and check both languages on a TV for clipped labels and visible focus.
+
+```sh
+python3 scripts/check_translations.py
+```

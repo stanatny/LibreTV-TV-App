@@ -1,0 +1,74 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="language_button" translatable="false">中文 / EN</string>
+    <string name="language_chinese" translatable="false">简体中文</string>
+    <string name="language_english" translatable="false">English</string>
+    <string name="app_name">LibreTV for TV</string>
+    <string name="home_title">LibreTV</string>
+    <string name="language_title">App language</string>
+    <string name="language_system">System default</string>
+    <string name="login_intro">Connect to your LibreTV server to watch on this TV.</string>
+    <string name="login_address">Server address</string>
+    <string name="login_address_hint">Enter your LibreTV address, e.g. http://server:8899</string>
+    <string name="login_password">Password</string>
+    <string name="login_password_hint">Enter your LibreTV password</string>
+    <string name="login_remember_on_device">Remember password on this TV</string>
+    <string name="login_remember">Remember password</string>
+    <string name="login_clear_passwords">Clear saved passwords</string>
+    <string name="login_connect">Sign in</string>
+    <string name="login_cancel">Cancel connection</string>
+    <string name="login_default">Saving your password signs you in automatically next time.</string>
+    <string name="login_forgot">The password for this server is no longer saved.</string>
+    <string name="login_forget_failed">Could not clear saved passwords. Try again.</string>
+    <string name="login_filled">Saved password filled in. Sign in or change the server address.</string>
+    <string name="login_read_failed">Could not read the saved password. Enter it again to save it.</string>
+    <string name="login_clear_title">Clear saved passwords?</string>
+    <string name="login_clear_message">This removes all LibreTV passwords saved on this TV and keeps your last server address.</string>
+    <string name="login_clear_action">Clear</string>
+    <string name="login_cleared">Passwords cleared. Your last server address was kept.</string>
+    <string name="action_cancel">Cancel</string>
+    <string name="login_connecting">Connecting…</string>
+    <string name="login_cancelled">Connection canceled. Change the address or sign in again.</string>
+    <string name="login_enter_password">Enter your password.</string>
+    <string name="login_auto">Signing in to your last server…</string>
+    <string name="login_signing_in">Signing in…</string>
+    <string name="login_no_password">Set a password on the LibreTV server before signing in.</string>
+    <string name="login_unverified">Sign-in was not confirmed. Check the address and password.</string>
+    <string name="login_save_failed">Signed in, but could not update the saved password. Try again in Connection.</string>
+    <string name="login_auto_failed">Automatic sign-in failed. %1$s</string>
+    <string name="login_expired">Sign in again</string>
+    <string name="login_expired_message">Your session expired. Enter your password to sign in again.</string>
+    <string name="login_again">Sign in</string>
+    <string name="home_history">History</string>
+    <string name="home_sources">Sources</string>
+    <string name="home_server">%1$s  ·  Server %2$s</string>
+    <string name="home_version_unknown">unknown</string>
+    <string name="home_search_hint">Enter a title and press OK to search</string>
+    <string name="home_search_label">Search by title</string>
+    <string name="home_search">Search</string>
+    <string name="home_start">Search for a movie or show</string>
+    <string name="home_results">Results (%1$d) · OK to choose episodes · Hold OK to add or remove a favorite</string>
+    <string name="home_no_sources">Set up default sources on your LibreTV server first.</string>
+    <string name="home_navigation">Arrows to move · OK to select · Back to exit</string>
+    <string name="search_required">Enter a title.</string>
+    <string name="search_history_failed">Search started, but this term could not be saved.</string>
+    <string name="search_busy">Searching…</string>
+    <string name="search_partial">Unavailable sources (%1$d). You can still use the other results.</string>
+    <string name="search_empty">No matches. Try another title or source.</string>
+    <string name="search_select">Use the arrows to select a title and press OK to see episodes.</string>
+    <string name="sources_numbered">Source %1$d</string>
+    <string name="sources_title">Search sources</string>
+    <string name="action_save">Save</string>
+    <string name="sources_required">Select at least one source.</string>
+    <string name="search_recent">Recent</string>
+    <string name="search_all">View all</string>
+    <string name="search_clear">Clear</string>
+    <string name="search_repeat">Search again</string>
+    <string name="search_remove">Remove search</string>
+    <string name="search_remove_failed">Could not remove this search. Try again.</string>
+    <string name="action_close">Close</string>
+    <string name="search_clear_title">Clear recent searches?</string>
+    <string name="search_clear_message">This removes searches for this server. Your watch history is kept.</string>
+    <string name="action_clear">Clear</string>
+    <string name="search_clear_failed">Could not clear recent searches. Try again.</string>
+</resources>

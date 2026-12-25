@@ -84,6 +84,15 @@ public final class WatchHistoryTest {
         assertEquals("合成标题 one", reopened.find(A, "fixture_source", "one").getJSONObject("movie").getString("name"));
     }
 
+    @Test public void untitledMoviesDoNotPersistUiLanguage() throws Exception {
+        JSONObject item = movie("unnamed").put("name", "  ");
+        history.save(A, item, 0, 1000, 60000);
+        assertEquals("", history.list(A).get(0).getJSONObject("movie").getString("name"));
+        FavoriteStore favorites = new FavoriteStore(context);
+        favorites.add(A, item);
+        assertEquals("", favorites.list(A).get(0).getString("name"));
+    }
+
     @Test public void newestFirstAndRepeatedMovieReplaceInsteadOfDuplicating() throws Exception {
         history.save(A, movie("one"), 0, 1000, 60000);
         history.save(A, movie("two"), 1, 2000, 60000);

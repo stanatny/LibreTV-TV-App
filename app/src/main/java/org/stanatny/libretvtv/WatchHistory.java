@@ -198,7 +198,7 @@ public final class WatchHistory {
             String source = requireId(movie.optString("sourceKey", ""), true);
             String id = requireId(movie.optString("vodId", ""), false);
             String name = safeText(movie, "name", 512);
-            if (name.isEmpty()) name = "未命名影片";
+            // The UI supplies missing-title text in the current language.
             // Whitelisting prevents cached media URLs, auth data or arbitrary
             // response fields from being written into viewing history.
             return new JSONObject().put("sourceKey", source).put("vodId", id)

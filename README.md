@@ -2,21 +2,29 @@
 
 简体中文 · [English](README.en.md)
 
+An independent Android TV client for self-hosted LibreTV, with Chinese and English menus, favorites and playback resume.
+
 [![Android 5.0+](https://img.shields.io/badge/Android-5.0%2B-19584e)](app/build.gradle)
 [![MIT](https://img.shields.io/badge/license-MIT-256c88)](LICENSE)
 
-用遥控器搜到想追的剧，长按确认键收藏。下次打开首页的「我的收藏」，选中剧名就能接着看。客厅版是连接自建 [LibreTV](https://github.com/LibreSpark/LibreTV) 的独立 Android TV 客户端，使用 Java、Android Views 和 Media3，无需手机投屏。
+客厅版是连接自建 [LibreTV](https://github.com/LibreSpark/LibreTV) 的独立 Android TV 客户端，支持简体中文和英文。用遥控器搜到想追的剧，长按确认键收藏。下次从「我的收藏」打开就能接着看，无需手机投屏。
 
-| 我的收藏 | 选集与续播 | 播放控制 |
+| 首页与语言切换 | 选集与续播 | 播放控制 |
 | :---: | :---: | :---: |
-| [![从收藏继续第 3 集](docs/screenshots/favorites.png)](docs/screenshots/favorites.png) | [![选集与上次进度](docs/screenshots/episodes.png)](docs/screenshots/episodes.png) | [![以 1.5 倍速播放](docs/screenshots/player.png)](docs/screenshots/player.png) |
+| [![首页右上角的语言切换入口](docs/screenshots/home.png)](docs/screenshots/home.png) | [![选集与上次进度](docs/screenshots/episodes.png)](docs/screenshots/episodes.png) | [![遥控器播放控制](docs/screenshots/player.png)](docs/screenshots/player.png) |
 
-以上为 [0.1.3](CHANGELOG.md#013) 版在 Android TV 模拟器上的截图。演示片名为虚构，播放画面使用本地生成的无声视频。
+以上为 [0.1.4](CHANGELOG.md#014) 版在 Android TV 模拟器上的截图。演示片名为虚构，播放画面使用本地生成的无声视频。
+
+## 切换界面语言
+
+在登录页或首页右上角打开 **中文 / EN**，选择「跟随系统」「简体中文」或「English」。默认跟随电视的系统语言。中文系统使用简体中文，其他系统使用英文。选择后立即生效，重启后仍会保留。
+
+切换界面语言会保留登录状态、搜索记录、收藏和播放进度。影片名称、片源名、简介和字幕保持原文。电视桌面的应用名称跟随系统语言。
 
 ## 开始使用
 
 1. 准备 Android 5.0（API 21）或更高版本的电视或盒子，以及电视能够访问的 LibreTV 服务。服务端需设置访问密码和默认点播源。已验证的接口版本为 [LibreTV v2.24.4](https://github.com/LibreSpark/LibreTV/releases/tag/v2.24.4)。
-2. 按[构建与安装指南](docs/BUILD.md)生成 APK，通过 U 盘或 ADB 安装。应用界面目前为简体中文，无需 Google Play 服务。
+2. 按[构建与安装指南](docs/BUILD.md)生成 APK，通过 U 盘或 ADB 安装。无需 Google Play 服务。
 3. 输入服务器根地址和访问密码，选择「连接并登录」。例如 `https://tv.example.org`，请换成自己的地址。支持指定端口，暂不支持子路径。省略协议时使用 HTTP，建议优先用 HTTPS。
 4. 搜索片名，选择来源和集数。首页的「片源」可以调整参与搜索的来源。「连接设置」可以更换地址、重新登录或清除密码。
 
@@ -26,7 +34,7 @@
 
 在搜索结果上长按确认键即可收藏或取消收藏。选集页和播放菜单里也能操作。想把看过的剧加进收藏，进入「最近观看」，长按确认键打开菜单。
 
-有收藏时，冷启动登录后会默认选中「我的收藏」。按确认键打开列表，选中剧名再按确认键。没看过的剧会打开选集页，看到一半的剧会从上次停下的位置继续。上一集已经看完时，有下一集就从下一集开头播放，已经看完最后一集则回到选集页。原片源失效时，长按确认键可以按片名重新搜索。
+有收藏时，冷启动登录后会默认选中[「我的收藏」](docs/screenshots/favorites.png)。按确认键打开列表，选中剧名再按确认键。没看过的剧会打开选集页，看到一半的剧会从上次停下的位置继续。上一集已经看完时，有下一集就从下一集开头播放，已经看完最后一集则回到选集页。原片源失效时，长按确认键可以按片名重新搜索。
 
 每台电视按服务器分别保存最多 200 条收藏。相同片源和影片 ID 的条目只保留一份，同名剧可收藏不同片源。收藏满时会提示先移除条目。即使一部剧已不在最近 50 条观看记录中，只要还在收藏里，就会保留它的进度。
 

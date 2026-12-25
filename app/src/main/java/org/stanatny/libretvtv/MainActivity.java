@@ -4,6 +4,7 @@ import android.app.Activity;
 import android.app.AlertDialog;
 import android.content.Context;
 import android.content.SharedPreferences;
+import android.content.res.Resources;
 import android.graphics.Color;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
@@ -66,6 +67,8 @@ public final class MainActivity extends Activity {
     private final ExecutorService executor = Executors.newFixedThreadPool(2);
     private static final ExecutorService HISTORY_IO = Executors.newSingleThreadExecutor();
     private SharedPreferences preferences;
+    private Resources interfaceResources;
+    private Button languageButton;
     private CredentialStore credentials;
     private SearchHistory searchHistory;
     private WatchHistory watchHistory;
@@ -116,6 +119,7 @@ public final class MainActivity extends Activity {
     @Override public void onCreate(Bundle saved) {
         super.onCreate(saved);
         preferences = getSharedPreferences("settings", MODE_PRIVATE);
+        interfaceResources = AppLanguage.resources(getBaseContext(), languagePreference());
         credentials = new CredentialStore(getApplicationContext());
         searchHistory = new SearchHistory(getApplicationContext());
         watchHistory = new WatchHistory(getApplicationContext());
@@ -123,6 +127,48 @@ public final class MainActivity extends Activity {
         playbackPreferences = new PlaybackPreferences(getApplicationContext());
         immersive();
         showLogin(null, true);
+    }
+
+    @Override public Resources getResources() {
+        return interfaceResources == null ? super.getResources() : interfaceResources;
+    }
+
+    private String languagePreference() {
+        return preferences.getString(AppLanguage.KEY, AppLanguage.SYSTEM);
+    }
+
+    private Button languageSelector() {
+        languageButton = button(getString(R.string.language_button), v -> chooseLanguage());
+        return languageButton;
+    }
+
+    private void chooseLanguage() {
+        if (loginAttempt != null || (state != LOGIN && state != HOME)) return;
+        hideKeyboard();
+        automaticLoginPending = false;
+        String[] choices = {AppLanguage.SYSTEM, AppLanguage.CHINESE, AppLanguage.ENGLISH};
+        String[] labels = {getString(R.string.language_system), getString(R.string.language_chinese),
+                getString(R.string.language_english)};
+        String previous = languagePreference();
+        int selected = AppLanguage.CHINESE.equals(previous) ? 1 : AppLanguage.ENGLISH.equals(previous) ? 2 : 0;
+        int screen = state;
+        new AlertDialog.Builder(this).setTitle(R.string.language_title)
+                .setSingleChoiceItems(labels, selected, (dialog, index) -> {
+                    dialog.dismiss();
+                    if (previous.equals(choices[index]) || screen != state || loginAttempt != null) return;
+                    preferences.edit().putString(AppLanguage.KEY, choices[index]).apply();
+                    interfaceResources = AppLanguage.resources(getBaseContext(), choices[index]);
+                    // Redraw only the current screen. Keep the authenticated client in memory.
+                    if (screen == HOME) {
+                        query = queryInput.getText().toString();
+                        showHome();
+                    } else {
+                        showLogin(null, false, true);
+                    }
+                    languageButton.requestFocusFromTouch();
+                    hideKeyboard();
+                })
+                .setNegativeButton(R.string.action_cancel, null).show();
     }
 
     private void immersive() {
@@ -223,6 +269,13 @@ public final class MainActivity extends Activity {
     }
 
     private void showLogin(String message, boolean automaticOnRestore) {
+        showLogin(message, automaticOnRestore, false);
+    }
+
+    private void showLogin(String message, boolean automaticOnRestore, boolean keepDraft) {
+        String address = keepDraft ? addressInput.getText().toString() : preferences.getString("server", "");
+        // Never put a typed password into a Bundle or preferences to switch languages.
+        CharSequence draft = keepDraft ? passwordInput.getText() : null;
         if (loginAttempt != null) { loginAttempt.cancel(); loginAttempt = null; }
         loginFormReady = false;
         automaticLoginPending = automaticOnRestore;
@@ -237,25 +290,29 @@ public final class MainActivity extends Activity {
         episodes = new JSONArray();
         movies.clear();
         basePage();
-        TextView title = text("LibreTV  客厅版", 32, Color.WHITE);
+        TextView title = text(getString(R.string.home_title), 32, Color.WHITE);
         title.setTypeface(null, Typeface.BOLD);
-        page.addView(title);
-        page.addView(text("连接家里的 LibreTV，在电视上直接观看", 17, MUTED));
+        LinearLayout header = row();
+        header.addView(title, new LinearLayout.LayoutParams(0, -2, 1));
+        header.addView(languageSelector());
+        page.addView(header);
+        page.addView(text(getString(R.string.login_intro), 17, MUTED));
         ScrollView scroll = new ScrollView(this);
         LinearLayout form = vertical();
         form.setPadding(dp(4), dp(8), dp(4), dp(8));
         scroll.setFillViewport(false);
         scroll.addView(form);
         page.addView(scroll, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1));
-        form.addView(text("服务器地址", 17, ACCENT));
-        addressInput = input("输入 LibreTV 地址，例如 http://服务器IP:8899", InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_URI);
-        addressInput.setContentDescription("服务器地址");
-        addressInput.setText(preferences.getString("server", ""));
+        form.addView(text(getString(R.string.login_address), 17, ACCENT));
+        addressInput = input(getString(R.string.login_address_hint), InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_URI);
+        addressInput.setContentDescription(getString(R.string.login_address));
+        addressInput.setText(address);
         form.addView(addressInput, spaced(-1, 50));
-        form.addView(text("访问密码", 17, ACCENT));
-        passwordInput = input("输入 LibreTV 的访问密码", InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_PASSWORD);
-        passwordInput.setContentDescription("访问密码");
+        form.addView(text(getString(R.string.login_password), 17, ACCENT));
+        passwordInput = input(getString(R.string.login_password_hint), InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_PASSWORD);
+        passwordInput.setContentDescription(getString(R.string.login_password));
         passwordInput.setSaveEnabled(false);
+        if (draft != null) passwordInput.setText(draft);
         if (android.os.Build.VERSION.SDK_INT >= 26) passwordInput.setImportantForAutofill(View.IMPORTANT_FOR_AUTOFILL_NO);
         passwordInput.setImeOptions(EditorInfo.IME_ACTION_GO);
         passwordInput.setOnEditorActionListener((v, action, event) -> {
@@ -272,8 +329,8 @@ public final class MainActivity extends Activity {
         form.addView(passwordInput, spaced(-1, 50));
         LinearLayout rememberRow = row();
         rememberPassword = new CheckBox(this);
-        rememberPassword.setText("记住密码（仅保存在本机）");
-        rememberPassword.setContentDescription("记住密码");
+        rememberPassword.setText(getString(R.string.login_remember_on_device));
+        rememberPassword.setContentDescription(getString(R.string.login_remember));
         rememberPassword.setChecked(preferences.getBoolean(REMEMBER_CHOICE, true));
         rememberPassword.setTextSize(17);
         rememberPassword.setTextColor(Color.WHITE);
@@ -282,18 +339,18 @@ public final class MainActivity extends Activity {
         rememberPassword.setPadding(dp(12), dp(6), dp(12), dp(6));
         rememberPassword.setMinHeight(dp(48));
         rememberRow.addView(rememberPassword, new LinearLayout.LayoutParams(0, dp(48), 1));
-        clearPasswordsButton = button("清除记住的密码", v -> confirmClearPasswords());
+        clearPasswordsButton = button(getString(R.string.login_clear_passwords), v -> confirmClearPasswords());
         LinearLayout.LayoutParams clearParams = new LinearLayout.LayoutParams(-2, dp(48));
         clearParams.leftMargin = dp(12);
         rememberRow.addView(clearPasswordsButton, clearParams);
         form.addView(rememberRow, spaced(-1, -2));
-        loginButton = button("连接并登录", v -> connect());
+        loginButton = button(getString(R.string.login_connect), v -> connect());
         form.addView(loginButton, spaced(-1, 48));
-        cancelLoginButton = button("取消连接", v -> cancelLogin());
-        cancelLoginButton.setContentDescription("取消连接");
+        cancelLoginButton = button(getString(R.string.login_cancel), v -> cancelLogin());
+        cancelLoginButton.setContentDescription(getString(R.string.login_cancel));
         cancelLoginButton.setVisibility(View.GONE);
         form.addView(cancelLoginButton, spaced(-1, 48));
-        statusText = text(message == null ? "默认记住密码；成功连接后，下次打开将自动登录。" : message, 15, message == null ? MUTED : Color.rgb(255, 160, 140));
+        statusText = text(message == null ? getString(R.string.login_default) : message, 15, message == null ? MUTED : Color.rgb(255, 160, 140));
         form.addView(statusText, full(-2));
         loginFormOrigin = normalizedFormOrigin();
         addressInput.addTextChangedListener(new TextWatcher() {
@@ -321,12 +378,12 @@ public final class MainActivity extends Activity {
             automaticLoginPending = false;
             String origin = normalizedFormOrigin();
             if (!checked && !origin.isEmpty()) {
-                try { credentials.remove(origin); setStatus("已不再记住此服务器的密码。"); }
+                try { credentials.remove(origin); setStatus(getString(R.string.login_forgot)); }
                 catch (Exception error) {
                     updatingLoginForm = true;
                     rememberPassword.setChecked(true);
                     updatingLoginForm = false;
-                    setStatus("未能清除密码记录，请重试。");
+                    setStatus(getString(R.string.login_forget_failed));
                     return;
                 }
             }
@@ -336,7 +393,7 @@ public final class MainActivity extends Activity {
         if (addressInput.getText().toString().trim().isEmpty()) addressInput.requestFocus();
         else passwordInput.requestFocus();
         loginFormReady = true;
-        if (!normalizedFormOrigin().isEmpty()) loadRememberedPassword();
+        if (!keepDraft && !normalizedFormOrigin().isEmpty()) loadRememberedPassword();
         else automaticLoginPending = false;
     }
 
@@ -374,22 +431,22 @@ public final class MainActivity extends Activity {
                     updatingLoginForm = false;
                     if (shouldConnectAutomatically) connect(true);
                     else {
-                        setStatus("已填入此服务器的密码，可修改连接设置或确认登录。");
+                        setStatus(getString(R.string.login_filled));
                         loginButton.requestFocusFromTouch();
                         hideKeyboard();
                     }
                 } else if (readFailed) {
                     try { credentials.remove(origin); } catch (Exception ignored) { }
-                    setStatus("已保存的密码无法读取，请重新输入并勾选记住密码。");
+                    setStatus(getString(R.string.login_read_failed));
                 }
             });
         });
     }
 
     private void confirmClearPasswords() {
-        new AlertDialog.Builder(this).setTitle("清除记住的密码？")
-            .setMessage("删除这台电视保存的所有 LibreTV 密码，保留上次成功连接的地址。")
-            .setPositiveButton("清除", (dialog, which) -> {
+        new AlertDialog.Builder(this).setTitle(getString(R.string.login_clear_title))
+            .setMessage(getString(R.string.login_clear_message))
+            .setPositiveButton(getString(R.string.login_clear_action), (dialog, which) -> {
                 try {
                     credentials.clearAll();
                     generation++;
@@ -399,20 +456,21 @@ public final class MainActivity extends Activity {
                     passwordInput.setText("");
                     rememberPassword.setChecked(false);
                     updatingLoginForm = false;
-                    setStatus("已清除记住的密码，服务器地址已保留。");
+                    setStatus(getString(R.string.login_cleared));
                     passwordInput.requestFocus();
-                } catch (Exception error) { setStatus("未能清除密码记录，请重试。"); }
-            }).setNegativeButton("取消", null).show();
+                } catch (Exception error) { setStatus(getString(R.string.login_forget_failed)); }
+            }).setNegativeButton(getString(R.string.action_cancel), null).show();
     }
 
     private void setLoginBusy(boolean busy) {
         loginButton.setEnabled(!busy);
+        languageButton.setEnabled(!busy);
         addressInput.setEnabled(!busy);
         passwordInput.setEnabled(!busy);
         rememberPassword.setEnabled(!busy);
         clearPasswordsButton.setEnabled(!busy);
         cancelLoginButton.setVisibility(busy ? View.VISIBLE : View.GONE);
-        loginButton.setText(busy ? "正在连接…" : "连接并登录");
+        loginButton.setText(busy ? getString(R.string.login_connecting) : getString(R.string.login_connect));
         if (busy) cancelLoginButton.requestFocusFromTouch();
     }
 
@@ -448,7 +506,7 @@ public final class MainActivity extends Activity {
         generation++;
         automaticLoginPending = false;
         setLoginBusy(false);
-        setStatus("已取消连接，可修改地址或重新登录。");
+        setStatus(getString(R.string.login_cancelled));
         addressInput.requestFocusFromTouch();
         hideKeyboard();
     }
@@ -473,13 +531,13 @@ public final class MainActivity extends Activity {
         automaticLoginPending = false;
         final String address;
         try { address = ApiClient.normalizeBaseUrl(addressInput.getText().toString()); }
-        catch (Exception e) { setStatus(e.getMessage()); addressInput.requestFocus(); return; }
+        catch (Exception e) { setStatus(UiErrors.message(this, e)); addressInput.requestFocus(); return; }
         final String password = passwordInput.getText().toString();
-        if (password.isEmpty()) { setStatus("请输入访问密码"); passwordInput.requestFocus(); return; }
+        if (password.isEmpty()) { setStatus(getString(R.string.login_enter_password)); passwordInput.requestFocus(); return; }
         final boolean remember = rememberPassword.isChecked();
         hideKeyboard();
         setLoginBusy(true);
-        setStatus(automatic ? "正在使用上次成功连接的地址和密码自动登录…" : "正在连接服务器并登录…");
+        setStatus(automatic ? getString(R.string.login_auto) : getString(R.string.login_signing_in));
         final ApiClient candidate = new ApiClient(address);
         final LoginAttempt attempt = new LoginAttempt(candidate, address, automatic);
         loginAttempt = attempt;
@@ -487,12 +545,12 @@ public final class MainActivity extends Activity {
             attempt.check();
             JSONObject initial = candidate.status();
             attempt.check();
-            if (!initial.optBoolean("passwordRequired", true)) throw new Exception("服务器尚未设置访问密码，请检查 LibreTV 配置");
+            if (!initial.optBoolean("passwordRequired", true)) throw UiErrors.failure(R.string.login_no_password);
             candidate.login(password);
             attempt.check();
             JSONObject status = candidate.status();
             attempt.check();
-            if (!status.optBoolean("verified")) throw new Exception("服务器未确认登录，请核对地址和密码");
+            if (!status.optBoolean("verified")) throw UiErrors.failure(R.string.login_unverified);
             boolean saveFailed = attempt.persist(credentials, remember, password);
             return new LoginResult(status, saveFailed, favorites.list(address));
         }, result -> {
@@ -501,7 +559,7 @@ public final class MainActivity extends Activity {
             JSONObject status = result.status;
             client = candidate;
             updateFavoriteIds(result.favorites);
-            serverVersion = status.optString("version", "未知版本");
+            serverVersion = status.optString("version");
             sources = status.optJSONArray("defaultSources");
             if (sources == null) sources = new JSONArray();
             selectedSources = new boolean[sources.length()];
@@ -511,12 +569,12 @@ public final class MainActivity extends Activity {
             hideKeyboard();
             query = "";
             showHome(favoriteIds.isEmpty() ? HOME : FAVORITES);
-            if (result.passwordSaveFailed) toast("登录成功，但密码记录未能更新，请在连接设置中重试。");
+            if (result.passwordSaveFailed) toast(getString(R.string.login_save_failed));
         });
     }
 
     private void setStatus(String message) {
-        if (statusText != null) statusText.setText(message == null ? "请求失败，请稍后重试" : message);
+        if (statusText != null) statusText.setText(message == null ? getString(R.string.err_generic) : message);
     }
 
     private <T> void async(Work<T> work, Done<T> done) {
@@ -540,7 +598,8 @@ public final class MainActivity extends Activity {
     private void requestError(Exception error) {
         LoginAttempt failedAttempt = state == LOGIN ? loginAttempt : null;
         boolean automatic = failedAttempt != null && failedAttempt.automatic;
-        setStatus((automatic ? "自动登录未成功：" : "") + error.getMessage());
+        String message = UiErrors.message(this, error);
+        setStatus(automatic ? getString(R.string.login_auto_failed, message) : message);
         if (state == LOGIN && loginButton != null) {
             if (failedAttempt != null && !failedAttempt.isCancelled() && ApiClient.isUnauthorized(error)) {
                 try { credentials.remove(failedAttempt.address); } catch (Exception ignored) { }
@@ -558,9 +617,9 @@ public final class MainActivity extends Activity {
             }
         }
         if (searchButton != null) searchButton.setEnabled(true);
-        if (state != LOGIN && error.getMessage() != null && error.getMessage().contains("重新登录")) {
-            new AlertDialog.Builder(this).setTitle("需要重新登录").setMessage("登录会话已失效，请重新输入访问密码。")
-                .setPositiveButton("重新登录", (dialog, which) -> showLogin(null)).setNegativeButton("取消", null).show();
+        if (state != LOGIN && UiErrors.needsLogin(error)) {
+            new AlertDialog.Builder(this).setTitle(getString(R.string.login_expired)).setMessage(getString(R.string.login_expired_message))
+                .setPositiveButton(getString(R.string.login_again), (dialog, which) -> showLogin(null)).setNegativeButton(getString(R.string.action_cancel), null).show();
         }
     }
 
@@ -572,23 +631,30 @@ public final class MainActivity extends Activity {
         releasePlayer();
         basePage();
         LinearLayout header = row();
-        TextView title = text("LibreTV  客厅版", 28, Color.WHITE);
+        TextView title = text(getString(R.string.home_title), 24, Color.WHITE);
+        title.setSingleLine(true);
+        title.setEllipsize(android.text.TextUtils.TruncateAt.END);
         title.setTypeface(null, Typeface.BOLD);
         header.addView(title, new LinearLayout.LayoutParams(0, -2, 1));
-        Button saved = button("我的收藏", v -> enterLibrary(FAVORITES));
-        Button recent = button("最近观看", v -> enterLibrary(WATCH_HISTORY));
-        Button[] actions = {saved, recent, button("播放设置", v -> showPlaybackSettings()),
-                button("片源", v -> showSources()), button("连接设置", v -> confirmDisconnect())};
+        Button saved = button(getString(R.string.media_favorites), v -> enterLibrary(FAVORITES));
+        Button recent = button(getString(R.string.home_history), v -> enterLibrary(WATCH_HISTORY));
+        Button[] actions = {saved, recent, button(getString(R.string.media_playback), v -> showPlaybackSettings()),
+                button(getString(R.string.home_sources), v -> showSources()), button(getString(R.string.media_connection), v -> confirmDisconnect()), languageSelector()};
         for (Button action : actions) {
+            action.setTextSize(16);
+            action.setMinWidth(0);
+            action.setMinimumWidth(0);
+            action.setPadding(dp(12), dp(8), dp(12), dp(8));
             LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(-2, -2);
-            params.leftMargin = dp(8);
+            params.leftMargin = dp(7);
             header.addView(action, params);
         }
         page.addView(header);
-        page.addView(text(client.getBaseUrl() + "  ·  服务端 " + serverVersion, 14, MUTED));
+        page.addView(text(getString(R.string.home_server, client.getBaseUrl(),
+                serverVersion.isEmpty() ? getString(R.string.home_version_unknown) : serverVersion), 14, MUTED));
         LinearLayout searchRow = row();
-        queryInput = input("输入片名，用遥控器确认搜索", InputType.TYPE_CLASS_TEXT);
-        queryInput.setContentDescription("搜索片名");
+        queryInput = input(getString(R.string.home_search_hint), InputType.TYPE_CLASS_TEXT);
+        queryInput.setContentDescription(getString(R.string.home_search_label));
         queryInput.setText(query);
         queryInput.setImeOptions(EditorInfo.IME_ACTION_SEARCH);
         queryInput.setOnEditorActionListener((v, action, event) -> {
@@ -598,13 +664,13 @@ public final class MainActivity extends Activity {
         LinearLayout.LayoutParams queryParams = new LinearLayout.LayoutParams(0, dp(50), 1);
         queryParams.rightMargin = dp(12);
         searchRow.addView(queryInput, queryParams);
-        searchButton = button("搜索", v -> search());
+        searchButton = button(getString(R.string.home_search), v -> search());
         searchRow.addView(searchButton, new LinearLayout.LayoutParams(dp(110), dp(50)));
         page.addView(searchRow, spaced(-1, -2));
         recentSearches = row();
         page.addView(recentSearches, spaced(-1, 48));
         renderSearchHistory();
-        resultCount = text(movies.isEmpty() ? "搜索你想看的内容" : movies.size() + " 条结果 · 确认选集 · 长按确认收藏或取消", 17, ACCENT);
+        resultCount = text(movies.isEmpty() ? getString(R.string.home_start) : getString(R.string.home_results, movies.size()), 17, ACCENT);
         page.addView(resultCount);
         resultGrid = new GridView(this);
         resultGrid.setNumColumns(3);
@@ -624,7 +690,7 @@ public final class MainActivity extends Activity {
             return true;
         });
         page.addView(resultGrid, new LinearLayout.LayoutParams(-1, 0, 1));
-        statusText = text(sources.length() == 0 ? "服务器未配置默认片源，请先在 LibreTV 服务端设置。" : "方向键移动 · 确认键选择 · 返回键退出", 14, MUTED);
+        statusText = text(sources.length() == 0 ? getString(R.string.home_no_sources) : getString(R.string.home_navigation), 14, MUTED);
         page.addView(statusText);
         if (!movies.isEmpty()) resultGrid.setSelection(Math.min(resultPosition, movies.size() - 1));
         if (focus == FAVORITES || focus == WATCH_HISTORY) {
@@ -640,15 +706,15 @@ public final class MainActivity extends Activity {
     private void search() {
         if (!searchButton.isEnabled()) return;
         query = queryInput.getText().toString().trim();
-        if (query.isEmpty()) { setStatus("请输入片名"); queryInput.requestFocus(); return; }
+        if (query.isEmpty()) { setStatus(getString(R.string.search_required)); queryInput.requestFocus(); return; }
         JSONArray enabled = new JSONArray();
         for (int i = 0; i < selectedSources.length; i++) if (selectedSources[i]) enabled.put(sources.optJSONObject(i));
         if (enabled.length() == 0) { showSources(); return; }
         try { searchHistory.add(client.getBaseUrl(), query); renderSearchHistory(); }
-        catch (Exception error) { toast("本次搜索仍会继续，但最近搜索暂时无法保存。"); }
+        catch (Exception error) { toast(getString(R.string.search_history_failed)); }
         hideKeyboard();
         searchButton.setEnabled(false);
-        setStatus("正在搜索，请稍候…");
+        setStatus(getString(R.string.search_busy));
         final String keyword = query;
         final ApiClient requestClient = client;
         async(() -> requestClient.search(keyword, enabled), result -> {
@@ -660,10 +726,10 @@ public final class MainActivity extends Activity {
                 if (movie != null) movies.add(movie);
             }
             ((BaseAdapter) resultGrid.getAdapter()).notifyDataSetChanged();
-            String countLabel = movies.size() + " 条结果 · 确认选集 · 长按确认收藏或取消";
+            String countLabel = getString(R.string.home_results, movies.size());
             resultCount.setText(countLabel);
             JSONArray failures = result.optJSONArray("failures");
-            setStatus(failures != null && failures.length() > 0 ? failures.length() + " 个片源未能返回；其他结果仍可选择。" : movies.isEmpty() ? "没有找到结果，换个关键词或片源试试。" : "方向键选择内容，确认键进入选集");
+            setStatus(failures != null && failures.length() > 0 ? getString(R.string.search_partial, failures.length()) : movies.isEmpty() ? getString(R.string.search_empty) : getString(R.string.search_select));
             searchButton.setEnabled(true);
             if (!movies.isEmpty()) focusItem(resultGrid, 0);
         });
@@ -672,14 +738,14 @@ public final class MainActivity extends Activity {
     private void showSources() {
         String[] names = new String[sources.length()];
         final boolean[] updated = selectedSources.clone();
-        for (int i = 0; i < names.length; i++) names[i] = sources.optJSONObject(i).optString("name", "片源 " + (i + 1));
-        new AlertDialog.Builder(this).setTitle("参与搜索的片源")
+        for (int i = 0; i < names.length; i++) names[i] = sources.optJSONObject(i).optString("name", getString(R.string.sources_numbered, i + 1));
+        new AlertDialog.Builder(this).setTitle(getString(R.string.sources_title))
             .setMultiChoiceItems(names, updated, (dialog, which, checked) -> updated[which] = checked)
-            .setPositiveButton("保存", (dialog, which) -> {
+            .setPositiveButton(getString(R.string.action_save), (dialog, which) -> {
                 boolean any = false;
                 for (boolean selected : updated) any |= selected;
-                if (any) selectedSources = updated; else toast("至少保留一个片源");
-            }).setNegativeButton("取消", null).show();
+                if (any) selectedSources = updated; else toast(getString(R.string.sources_required));
+            }).setNegativeButton(getString(R.string.action_cancel), null).show();
     }
 
     private void searchKeyword(String keyword) {
@@ -694,7 +760,7 @@ public final class MainActivity extends Activity {
         List<String> words = searchHistory.list(client.getBaseUrl());
         recentSearches.setVisibility(words.isEmpty() ? View.GONE : View.VISIBLE);
         if (words.isEmpty()) return;
-        recentSearches.addView(text("最近搜索", 15, MUTED), new LinearLayout.LayoutParams(dp(78), -2));
+        recentSearches.addView(text(getString(R.string.search_recent), 15, MUTED), new LinearLayout.LayoutParams(dp(78), -2));
         HorizontalScrollView scroll = new HorizontalScrollView(this);
         scroll.setHorizontalScrollBarEnabled(false);
         LinearLayout chips = row();
@@ -709,34 +775,34 @@ public final class MainActivity extends Activity {
         }
         scroll.addView(chips);
         recentSearches.addView(scroll, new LinearLayout.LayoutParams(0, -1, 1));
-        recentSearches.addView(button("全部记录", v -> showAllSearchHistory()));
-        recentSearches.addView(button("清空历史", v -> confirmClearSearchHistory()));
+        recentSearches.addView(button(getString(R.string.search_all), v -> showAllSearchHistory()));
+        recentSearches.addView(button(getString(R.string.search_clear), v -> confirmClearSearchHistory()));
     }
 
     private void showAllSearchHistory() {
         final List<String> words = searchHistory.list(client.getBaseUrl());
-        new AlertDialog.Builder(this).setTitle("最近搜索")
+        new AlertDialog.Builder(this).setTitle(getString(R.string.search_recent))
             .setItems(words.toArray(new String[0]), (dialog, which) -> {
                 final String word = words.get(which);
                 new AlertDialog.Builder(this).setTitle(word)
-                    .setItems(new String[]{"搜索该片名", "删除这条记录"}, (action, selected) -> {
+                    .setItems(new String[]{getString(R.string.search_repeat), getString(R.string.search_remove)}, (action, selected) -> {
                         if (selected == 0) searchKeyword(word);
                         else {
                             try { searchHistory.remove(client.getBaseUrl(), word); renderSearchHistory(); }
-                            catch (Exception error) { toast("最近搜索暂时无法删除，请重试。"); }
+                            catch (Exception error) { toast(getString(R.string.search_remove_failed)); }
                         }
-                    }).setNegativeButton("取消", null).show();
-            }).setNegativeButton("关闭", null).show();
+                    }).setNegativeButton(getString(R.string.action_cancel), null).show();
+            }).setNegativeButton(getString(R.string.action_close), null).show();
     }
 
     private void confirmClearSearchHistory() {
         final String origin = client.getBaseUrl();
-        new AlertDialog.Builder(this).setTitle("清空最近搜索？")
-            .setMessage("删除此服务器的最近搜索关键词，不影响观看记录。")
-            .setPositiveButton("清空", (dialog, which) -> {
+        new AlertDialog.Builder(this).setTitle(getString(R.string.search_clear_title))
+            .setMessage(getString(R.string.search_clear_message))
+            .setPositiveButton(getString(R.string.action_clear), (dialog, which) -> {
                 try { searchHistory.clear(origin); renderSearchHistory(); }
-                catch (Exception error) { toast("最近搜索暂时无法清空，请重试。"); }
-            }).setNegativeButton("取消", null).show();
+                catch (Exception error) { toast(getString(R.string.search_clear_failed)); }
+            }).setNegativeButton(getString(R.string.action_cancel), null).show();
     }
 
     private void updateFavoriteIds(List<JSONObject> saved) {
@@ -748,8 +814,14 @@ public final class MainActivity extends Activity {
         return favoriteIds.contains(WatchHistory.identity(movie));
     }
 
+    private String movieTitle(JSONObject movie, JSONObject info) {
+        String name = movie.isNull("name") ? "" : movie.optString("name").trim();
+        if (name.isEmpty() && info != null && !info.isNull("title")) name = info.optString("title").trim();
+        return name.isEmpty() ? getString(R.string.media_untitled) : name;
+    }
+
     private String favoriteLabel(JSONObject movie) {
-        return isFavorite(movie) ? "取消收藏" : "加入收藏";
+        return getString(isFavorite(movie) ? R.string.media_remove : R.string.media_add);
     }
 
     private boolean active(ApiClient session) {
@@ -771,10 +843,10 @@ public final class MainActivity extends Activity {
                     if (state == DETAIL && favoriteButton != null) favoriteButton.setText(favoriteLabel(selectedMovie));
                     if (state == HOME) ((BaseAdapter) resultGrid.getAdapter()).notifyDataSetChanged();
                     if (state == WATCH_HISTORY || state == FAVORITES) showLibrary(state);
-                    toast(add ? "已加入我的收藏" : "已取消收藏");
+                    toast(getString(add ? R.string.media_added : R.string.media_removed));
                 });
             } catch (RuntimeException error) {
-                handler.post(() -> { if (active(session)) toast(error.getMessage()); });
+                handler.post(() -> { if (active(session)) toast(UiErrors.message(MainActivity.this, error)); });
             }
         });
     }
@@ -793,7 +865,7 @@ public final class MainActivity extends Activity {
         basePage();
         final ApiClient session = client;
         final String origin = session.getBaseUrl();
-        page.addView(text(screen == FAVORITES ? "正在读取收藏…" : "正在读取观看记录…", 23, MUTED));
+        page.addView(text(getString(screen == FAVORITES ? R.string.media_loading_favorites : R.string.media_loading_history), 23, MUTED));
         HISTORY_IO.execute(() -> {
             List<JSONObject> saved = favorites.list(origin);
             List<LibraryEntry> entries = screen == FAVORITES
@@ -811,27 +883,27 @@ public final class MainActivity extends Activity {
         boolean saved = screen == FAVORITES;
         basePage();
         LinearLayout header = row();
-        TextView title = text(saved ? "我的收藏" : "最近观看", 29, Color.WHITE);
+        TextView title = text(getString(saved ? R.string.media_favorites : R.string.media_recent), 29, Color.WHITE);
         title.setTypeface(null, Typeface.BOLD);
         header.addView(title, new LinearLayout.LayoutParams(0, -2, 1));
-        Button clear = button(saved ? "清空收藏" : "清空观看记录", v -> confirmClearLibrary(screen));
+        Button clear = button(getString(saved ? R.string.media_clear_favorites : R.string.media_clear_history), v -> confirmClearLibrary(screen));
         clear.setEnabled(!entries.isEmpty());
         clear.setAlpha(entries.isEmpty() ? 0.45f : 1f);
         header.addView(clear);
-        Button back = button("返回首页", v -> showHome(screen));
+        Button back = button(getString(R.string.media_home), v -> showHome(screen));
         LinearLayout.LayoutParams margin = new LinearLayout.LayoutParams(-2, -2);
         margin.leftMargin = dp(10);
         header.addView(back, margin);
         page.addView(header);
         if (entries.isEmpty()) {
-            page.addView(text(saved ? "暂无收藏" : "暂无观看记录", 23, MUTED), spaced(-1, 80));
-            statusText = text(saved ? "在选集页选择「加入收藏」，或在搜索结果上长按确认键。" : "开始播放后会自动保存集数和位置。", 16, MUTED);
+            page.addView(text(getString(saved ? R.string.media_empty_favorites : R.string.media_empty_history), 23, MUTED), spaced(-1, 80));
+            statusText = text(getString(saved ? R.string.media_add_hint : R.string.media_history_hint), 16, MUTED);
             page.addView(statusText);
             back.requestFocus();
             return;
         }
-        page.addView(text(saved ? entries.size() + " 部 · 按收藏时间排列 · 确认续播或选集"
-                : entries.size() + " 部 · 选择记录继续观看 · 长按确认键可收藏", 16, MUTED));
+        int hintId = saved ? R.plurals.media_favorites_hint : R.plurals.media_recent_hint;
+        page.addView(text(getResources().getQuantityString(hintId, entries.size(), entries.size()), 16, MUTED));
         ListView list = new ListView(this);
         list.setDivider(null);
         list.setDividerHeight(dp(12));
@@ -850,26 +922,30 @@ public final class MainActivity extends Activity {
                 LinearLayout info = vertical();
                 cell.addView(info, new LinearLayout.LayoutParams(0, -2, 1));
                 cell.setBackground(focusBackground());
-                String episode = record == null ? "" : " · 第 " + (record.optInt("episodeIndex") + 1) + " 集";
-                TextView heading = text(movie.optString("name") + episode, 22, Color.WHITE);
+                String name = movieTitle(movie, null);
+                if (record != null) name = getString(R.string.media_title_episode, name, record.optInt("episodeIndex") + 1);
+                TextView heading = text(name, 22, Color.WHITE);
                 heading.setSingleLine(true);
                 heading.setEllipsize(android.text.TextUtils.TruncateAt.END);
                 info.addView(heading);
                 String progress = movie.optString("remarks");
-                if (progress.isEmpty()) progress = "尚未观看";
-                if (record != null) {
-                    if (record.optBoolean("finished")) progress = saved ? "本集已看完 · 有下一集时继续" : "已看完 · 可从头播放";
-                    else progress = "上次看到 " + formatTime(record.optLong("positionMs")) + " / "
-                            + (record.optLong("durationMs") > 0 ? formatTime(record.optLong("durationMs")) : "--:--");
+                if (progress.isEmpty()) progress = getString(R.string.media_unwatched);
+                boolean finished = record != null && record.optBoolean("finished");
+                if (finished) {
+                    progress = getString(saved ? R.string.media_finished_favorite : R.string.media_finished_recent);
+                } else if (record != null) {
+                    long duration = record.optLong("durationMs");
+                    progress = getString(R.string.media_watch_position, formatTime(record.optLong("positionMs")),
+                            duration > 0 ? formatTime(duration) : "--:--");
                 }
-                String badge = !saved && isFavorite(movie) ? "已收藏 · " : "";
-                TextView summary = text(badge + movie.optString("sourceName") + " · " + progress, 16, ACCENT);
+                int summaryId = !saved && isFavorite(movie) ? R.string.media_saved_summary : R.string.media_summary;
+                TextView summary = text(getString(summaryId, movie.optString("sourceName"), progress), 16, ACCENT);
                 summary.setSingleLine(true);
                 info.addView(summary);
-                boolean finished = record != null && record.optBoolean("finished");
-                String action = record == null ? "选择集数" : finished ? (saved ? "查看后续" : "重新播放") : "继续观看";
+                int action = record == null ? R.string.media_choose : finished
+                        ? (saved ? R.string.media_check_next : R.string.media_replay) : R.string.media_resume;
                 LinearLayout cue = vertical();
-                TextView hint = text(action + "  ›", 17, Color.WHITE);
+                TextView hint = text(getString(R.string.media_action, getString(action)), 17, Color.WHITE);
                 hint.setGravity(Gravity.END);
                 cue.addView(hint, full(-2));
                 if (record != null && !finished && record.optLong("durationMs") > 0) {
@@ -879,7 +955,7 @@ public final class MainActivity extends Activity {
                     bar.setProgressTintList(android.content.res.ColorStateList.valueOf(ACCENT));
                     cue.addView(bar, full(10));
                 }
-                cell.addView(cue, new LinearLayout.LayoutParams(dp(128), -2));
+                cell.addView(cue, new LinearLayout.LayoutParams(dp(170), -2));
                 return cell;
             }
         });
@@ -895,7 +971,7 @@ public final class MainActivity extends Activity {
             return true;
         });
         page.addView(list, new LinearLayout.LayoutParams(-1, 0, 1));
-        statusText = text("长按确认键可管理收藏、选集或重新搜索 · 返回键回首页", 14, MUTED);
+        statusText = text(getString(R.string.media_library_controls), 14, MUTED);
         page.addView(statusText);
         int target = Math.min(libraryPosition, entries.size() - 1);
         for (int i = 0; i < entries.size(); i++) {
@@ -923,33 +999,37 @@ public final class MainActivity extends Activity {
         JSONObject movie = entry.movie;
         List<String> actions = new ArrayList<>();
         actions.add(favoriteLabel(movie));
-        actions.add("选择集数");
-        actions.add("重新搜索");
-        if (entry.progress != null) actions.add("删除观看记录");
-        new AlertDialog.Builder(this).setTitle(movie.optString("name"))
+        actions.add(getString(R.string.media_choose));
+        actions.add(getString(R.string.media_search));
+        if (entry.progress != null) actions.add(getString(R.string.media_delete_record));
+        new AlertDialog.Builder(this).setTitle(movieTitle(movie, null))
             .setItems(actions.toArray(new String[0]), (dialog, which) -> {
                 if (which == 0) toggleFavorite(movie);
                 else if (which == 1) openMovie(movie, null);
                 else if (which == 2) searchAgain(movie);
-                else new AlertDialog.Builder(this).setTitle("删除这条观看记录？")
-                    .setMessage("将清除这部影片的续播位置，保留收藏。")
-                    .setPositiveButton("删除", (d, n) -> deleteFromLibrary(WATCH_HISTORY, movie))
-                    .setNegativeButton("取消", null).show();
-            }).setNegativeButton("取消", null).show();
+                else new AlertDialog.Builder(this).setTitle(R.string.media_confirm_delete)
+                    .setMessage(R.string.media_delete_explanation)
+                    .setPositiveButton(R.string.media_delete, (d, n) -> deleteFromLibrary(WATCH_HISTORY, movie))
+                    .setNegativeButton(R.string.media_cancel, null).show();
+            }).setNegativeButton(R.string.media_cancel, null).show();
     }
 
     private void searchAgain(JSONObject movie) {
         showHome();
+        if (movie.isNull("name") || movie.optString("name").trim().isEmpty()) {
+            queryInput.requestFocus();
+            return;
+        }
         searchKeyword(movie.optString("name"));
     }
 
     private void confirmClearLibrary(int screen) {
         boolean saved = screen == FAVORITES;
-        new AlertDialog.Builder(this).setTitle(saved ? "清空收藏？" : "清空观看记录？")
-            .setMessage(saved ? "移除此服务器的全部收藏，保留最近观看列表中的记录和位置。"
-                    : "删除此服务器的全部观看记录和续播位置，保留收藏和最近搜索。")
-            .setPositiveButton("清空", (dialog, which) -> deleteFromLibrary(screen, null))
-            .setNegativeButton("取消", null).show();
+        new AlertDialog.Builder(this)
+            .setTitle(saved ? R.string.media_confirm_clear_favorites : R.string.media_confirm_clear_history)
+            .setMessage(saved ? R.string.media_clear_favorites_effect : R.string.media_clear_history_effect)
+            .setPositiveButton(R.string.media_clear, (dialog, which) -> deleteFromLibrary(screen, null))
+            .setNegativeButton(R.string.media_cancel, null).show();
     }
 
     private void deleteFromLibrary(int screen, JSONObject movie) {
@@ -967,7 +1047,7 @@ public final class MainActivity extends Activity {
                     else if (state == HOME) ((BaseAdapter) resultGrid.getAdapter()).notifyDataSetChanged();
                 });
             } catch (RuntimeException error) {
-                handler.post(() -> { if (active(session)) toast("暂时无法删除，请重试。"); });
+                handler.post(() -> { if (active(session)) toast(getString(R.string.media_delete_failed)); });
             }
         });
     }
@@ -985,18 +1065,23 @@ public final class MainActivity extends Activity {
         return matchingName;
     }
 
-    private void validateEpisodes() throws Exception {
-        if (episodes == null || episodes.length() == 0) throw new Exception("此来源没有可播放的集数，请换一个来源");
+    private void validateEpisodes() {
+        if (episodes == null || episodes.length() == 0) throw UiErrors.failure(R.string.media_no_episodes);
         for (int i = 0; i < episodes.length(); i++) {
-            java.net.URI uri = new java.net.URI(episodes.optString(i));
+            java.net.URI uri;
+            try { uri = new java.net.URI(episodes.optString(i)); }
+            catch (java.net.URISyntaxException error) { throw UiErrors.failure(R.string.media_invalid_url); }
             if (uri.getHost() == null || uri.getRawUserInfo() != null
-                || !("http".equalsIgnoreCase(uri.getScheme()) || "https".equalsIgnoreCase(uri.getScheme()))) throw new Exception("此来源返回了不支持的播放地址，请更换来源");
+                    || !("http".equalsIgnoreCase(uri.getScheme()) || "https".equalsIgnoreCase(uri.getScheme()))) {
+                throw UiErrors.failure(R.string.media_invalid_url);
+            }
         }
     }
 
     private String qualityLabel() {
         String mode = playbackPreferences.qualityMode();
-        return "smooth".equals(mode) ? "流畅优先" : "quality".equals(mode) ? "画质优先" : "原片源 / 自动";
+        return getString("smooth".equals(mode) ? R.string.media_smooth
+                : "quality".equals(mode) ? R.string.media_quality_best : R.string.media_auto);
     }
 
     private void applyPlaybackPreferences() {
@@ -1011,7 +1096,7 @@ public final class MainActivity extends Activity {
         LinearLayout settings = vertical();
         settings.setPadding(dp(24), dp(8), dp(24), dp(12));
         CheckBox autoNext = new CheckBox(this);
-        autoNext.setText("播完自动下一集");
+        autoNext.setText(R.string.media_autoplay);
         autoNext.setTextSize(20);
         autoNext.setTextColor(Color.WHITE);
         autoNext.setBackground(focusBackground());
@@ -1019,11 +1104,11 @@ public final class MainActivity extends Activity {
         autoNext.setPadding(dp(12), dp(12), dp(12), dp(12));
         autoNext.setOnCheckedChangeListener((view, enabled) -> {
             try { playbackPreferences.setAutoNextEnabled(enabled); applyPlaybackPreferences(); }
-            catch (Exception error) { toast("联播设置暂时无法保存，请重试。"); }
+            catch (Exception error) { toast(getString(R.string.media_autoplay_error)); }
         });
         settings.addView(autoNext, spaced(-1, 54));
         CheckBox subtitles = new CheckBox(this);
-        subtitles.setText("开启片源字幕");
+        subtitles.setText(R.string.media_subtitles);
         subtitles.setTextSize(20);
         subtitles.setTextColor(Color.WHITE);
         subtitles.setBackground(focusBackground());
@@ -1031,43 +1116,44 @@ public final class MainActivity extends Activity {
         subtitles.setPadding(dp(12), dp(12), dp(12), dp(12));
         subtitles.setOnCheckedChangeListener((view, enabled) -> {
             try { playbackPreferences.setSubtitlesEnabled(enabled); applyPlaybackPreferences(); }
-            catch (Exception error) { toast("字幕设置暂时无法保存，请重试。"); }
+            catch (Exception error) { toast(getString(R.string.media_subtitle_error)); }
         });
         settings.addView(subtitles, spaced(-1, 54));
-        Button quality = button("画质策略：" + qualityLabel(), null);
+        Button quality = button(getString(R.string.media_quality_choice, qualityLabel()), null);
         quality.setOnClickListener(view -> {
-            String[] labels = {"原片源 / 自动", "流畅优先（最高 720p / 约 2.5 Mbps）", "画质优先（最高可用画质）"};
+            String[] labels = {getString(R.string.media_auto), getString(R.string.media_smooth_hint),
+                    getString(R.string.media_quality_best_hint)};
             String[] modes = {"auto", "smooth", "quality"};
             int selected = "smooth".equals(playbackPreferences.qualityMode()) ? 1 : "quality".equals(playbackPreferences.qualityMode()) ? 2 : 0;
-            new AlertDialog.Builder(this).setTitle("画质策略").setSingleChoiceItems(labels, selected, (dialog, which) -> {
+            new AlertDialog.Builder(this).setTitle(R.string.media_quality).setSingleChoiceItems(labels, selected, (dialog, which) -> {
                 try {
                     playbackPreferences.setQualityMode(modes[which]);
                     applyPlaybackPreferences();
-                    String label = "画质策略：" + qualityLabel();
+                    String label = getString(R.string.media_quality_choice, qualityLabel());
                     quality.setText(label);
-                } catch (Exception error) { toast("画质设置暂时无法保存，请重试。"); }
+                } catch (Exception error) { toast(getString(R.string.media_quality_error)); }
                 dialog.dismiss();
-            }).setNegativeButton("取消", null).show();
+            }).setNegativeButton(R.string.media_cancel, null).show();
         });
         settings.addView(quality, spaced(-1, 48));
-        Button speed = button("播放倍速：" + playbackPreferences.playbackSpeed() + "×", null);
+        Button speed = button(getString(R.string.media_speed_choice, Float.toString(playbackPreferences.playbackSpeed())), null);
         speed.setOnClickListener(view -> {
             float[] rates = PlaybackPreferences.playbackSpeeds();
             String[] labels = new String[rates.length];
             int selected = 0;
             for (int i = 0; i < rates.length; i++) {
-                labels[i] = rates[i] + "×";
+                labels[i] = getString(R.string.media_rate, Float.toString(rates[i]));
                 if (rates[i] == playbackPreferences.playbackSpeed()) selected = i;
             }
-            new AlertDialog.Builder(this).setTitle("播放倍速").setSingleChoiceItems(labels, selected, (dialog, which) -> {
+            new AlertDialog.Builder(this).setTitle(R.string.media_speed).setSingleChoiceItems(labels, selected, (dialog, which) -> {
                 try {
                     playbackPreferences.setPlaybackSpeed(rates[which]);
                     applyPlaybackPreferences();
-                    String label = "播放倍速：" + labels[which];
+                    String label = getString(R.string.media_speed_choice, Float.toString(rates[which]));
                     speed.setText(label);
-                } catch (RuntimeException error) { toast("倍速设置暂时无法保存，请重试。"); }
+                } catch (RuntimeException error) { toast(getString(R.string.media_speed_error)); }
                 dialog.dismiss();
-            }).setNegativeButton("取消", null).show();
+            }).setNegativeButton(R.string.media_cancel, null).show();
         });
         settings.addView(speed, spaced(-1, 48));
         if (player != null) {
@@ -1075,39 +1161,41 @@ public final class MainActivity extends Activity {
             for (androidx.media3.common.Tracks.Group group : player.getCurrentTracks().getGroups()) {
                 if (group.getType() == C.TRACK_TYPE_TEXT) hasText = true;
             }
-            settings.addView(text(hasText ? "当前片源检测到字幕轨。" : "当前片源暂未检测到可切换的字幕轨。", 14, ACCENT));
+            settings.addView(text(getString(hasText ? R.string.media_subtitles_available : R.string.media_subtitles_unavailable), 14, ACCENT));
             androidx.media3.common.Format video = player.getVideoFormat();
-            if (video != null && video.width > 0 && video.height > 0) settings.addView(text("当前播放：" + video.width + " × " + video.height, 14, ACCENT));
+            if (video != null && video.width > 0 && video.height > 0) {
+                settings.addView(text(getString(R.string.media_resolution, video.width, video.height), 14, ACCENT));
+            }
         }
-        settings.addView(text("字幕和画质取决于片源。硬字幕无法关闭。", 15, MUTED));
+        settings.addView(text(getString(R.string.media_subtitle_hint), 15, MUTED));
         ScrollView scroll = new ScrollView(this);
         scroll.addView(settings);
-        new AlertDialog.Builder(this).setTitle("播放设置").setView(scroll).setPositiveButton("完成", null).show();
+        new AlertDialog.Builder(this).setTitle(R.string.media_playback).setView(scroll).setPositiveButton(R.string.media_done, null).show();
     }
 
     private void confirmDisconnect() {
-        new AlertDialog.Builder(this).setTitle("连接设置")
-            .setMessage("返回登录页可修改服务器地址、管理记住的密码；已记住的密码会自动填入。")
-            .setPositiveButton("修改地址 / 重新登录", (dialog, which) -> showLogin(null))
-            .setNeutralButton("关于", (dialog, which) -> new AlertDialog.Builder(this)
-                .setTitle("LibreTV 客厅版 " + BuildConfig.VERSION_NAME)
-                .setMessage("独立电视客户端，通过你的 LibreTV 服务搜索与选集。\n\n原生播放器：AndroidX Media3 1.8.1（Apache 2.0）。\n\n遥控器：左右快退/快进，确认暂停/播放，上键或菜单键选集及切换线路。\n\n不附带内容或账号；兼容性取决于电视系统和视频格式。")
-                .setPositiveButton("知道了", null).show())
-            .setNegativeButton("取消", null).show();
+        new AlertDialog.Builder(this).setTitle(R.string.media_connection)
+            .setMessage(R.string.media_connection_hint)
+            .setPositiveButton(R.string.media_sign_in, (dialog, which) -> showLogin(null))
+            .setNeutralButton(R.string.media_about, (dialog, which) -> new AlertDialog.Builder(this)
+                .setTitle(getString(R.string.media_app_version, getString(R.string.app_name), BuildConfig.VERSION_NAME))
+                .setMessage(R.string.media_about_body)
+                .setPositiveButton(R.string.media_ok, null).show())
+            .setNegativeButton(R.string.media_cancel, null).show();
     }
 
     private void openMovie(JSONObject movie, JSONObject progress) {
         JSONObject source = sourceForMovie(movie);
         if (source == null) {
-            new AlertDialog.Builder(this).setTitle("原片源已不可用").setMessage(movie.optString("name"))
-                    .setPositiveButton("重新搜索", (d, n) -> searchAgain(movie))
-                    .setNegativeButton("取消", null).show();
+            new AlertDialog.Builder(this).setTitle(R.string.media_source_missing).setMessage(movieTitle(movie, null))
+                    .setPositiveButton(R.string.media_search, (d, n) -> searchAgain(movie))
+                    .setNegativeButton(R.string.media_cancel, null).show();
             return;
         }
         final int parent = state;
         final ApiClient session = client;
         final LibraryEntry entry = new LibraryEntry(movie, progress);
-        setStatus(progress == null ? "正在读取选集…" : "正在读取续播信息…");
+        setStatus(getString(progress == null ? R.string.media_loading_episodes : R.string.media_loading_progress));
         async(() -> session.detail(source, movie.optString("vodId")), value -> {
             detail = value;
             episodes = value.optJSONArray("episodes");
@@ -1117,7 +1205,7 @@ public final class MainActivity extends Activity {
             int index = entry.resumeIndex(episodes.length(), parent == FAVORITES);
             if (index < 0) {
                 if (progress != null && entry.resumeIndex(episodes.length(), false) < 0) {
-                    toast("原集数已不可用，请重新选集");
+                    toast(getString(R.string.media_episode_missing));
                 }
                 showDetail();
             } else {
@@ -1144,7 +1232,7 @@ public final class MainActivity extends Activity {
         state = DETAIL;
         releasePlayer();
         basePage();
-        page.addView(text("正在读取选集与续播位置…", 23, MUTED));
+        page.addView(text(getString(R.string.media_loading_details), 23, MUTED));
         final String origin = client.getBaseUrl();
         final JSONObject movie = selectedMovie;
         final String sourceKey = movie.optString("sourceKey"), vodId = movie.optString("vodId");
@@ -1161,30 +1249,33 @@ public final class MainActivity extends Activity {
         basePage();
         LinearLayout header = row();
         JSONObject info = detail == null ? null : detail.optJSONObject("videoInfo");
-        String title = selectedMovie.optString("name", info == null ? "选集" : info.optString("title", "选集"));
+        String title = movieTitle(selectedMovie, info);
         TextView heading = text(title, 29, Color.WHITE);
         heading.setMaxLines(2);
         heading.setTypeface(null, Typeface.BOLD);
         header.addView(heading, new LinearLayout.LayoutParams(0, -2, 1));
         favoriteButton = button(favoriteLabel(selectedMovie), v -> toggleFavorite(selectedMovie));
         header.addView(favoriteButton);
-        String backLabel = detailParent == FAVORITES ? "返回收藏" : detailParent == WATCH_HISTORY ? "返回观看记录" : "返回结果";
+        String backLabel = getString(detailParent == FAVORITES ? R.string.media_back_favorites
+                : detailParent == WATCH_HISTORY ? R.string.media_back_history : R.string.media_back_results);
         LinearLayout.LayoutParams margin = new LinearLayout.LayoutParams(-2, -2);
         margin.leftMargin = dp(10);
         header.addView(button(backLabel, v -> returnFromDetail()), margin);
         page.addView(header);
-        page.addView(text(selectedMovie.optString("sourceName") + "  ·  " + episodes.length() + " 集  ·  "
-            + selectedMovie.optString("year") + " " + selectedMovie.optString("area"), 17, ACCENT));
+        page.addView(text(getResources().getQuantityString(R.plurals.media_episode_info, episodes.length(),
+                selectedMovie.optString("sourceName"), episodes.length(), selectedMovie.optString("year"),
+                selectedMovie.optString("area")), 17, ACCENT));
         if (info != null && !info.optString("desc").isEmpty()) {
             TextView description = text(info.optString("desc").replaceAll("<[^>]*>", "").replace("&nbsp;", " "), 16, MUTED);
             description.setMaxLines(2);
             page.addView(description);
         }
-        page.addView(text("选择集数即可全屏播放", 19, Color.WHITE), spaced(-1, -2));
+        page.addView(text(getString(R.string.media_episode_hint), 19, Color.WHITE), spaced(-1, -2));
         LibraryEntry entry = new LibraryEntry(selectedMovie, previous);
         int savedIndex = entry.resumeIndex(episodes.length(), false);
         if (savedIndex >= 0 && entry.positionFor(savedIndex) > 0) {
-            page.addView(button("继续观看 第 " + (savedIndex + 1) + " 集（" + formatTime(entry.positionFor(savedIndex)) + "）",
+            page.addView(button(getString(R.string.media_resume_episode, savedIndex + 1,
+                    formatTime(entry.positionFor(savedIndex))),
                 view -> playFromEntry(entry, savedIndex)), spaced(-1, 46));
         }
         GridView grid = new GridView(this);
@@ -1199,7 +1290,7 @@ public final class MainActivity extends Activity {
             public Object getItem(int position) { return episodes.optString(position); }
             public long getItemId(int position) { return position; }
             public View getView(int position, View convert, ViewGroup parent) {
-                TextView cell = text("第 " + (position + 1) + " 集", 20, Color.WHITE);
+                TextView cell = text(getString(R.string.media_episode, position + 1), 18, Color.WHITE);
                 cell.setGravity(Gravity.CENTER);
                 cell.setPadding(dp(8), dp(15), dp(8), dp(15));
                 cell.setBackground(focusBackground());
@@ -1209,7 +1300,7 @@ public final class MainActivity extends Activity {
         });
         grid.setOnItemClickListener((parent, view, position, id) -> playFromEntry(entry, position));
         page.addView(grid, new LinearLayout.LayoutParams(-1, 0, 1));
-        statusText = text("方向键选择集数 · 确认播放 · " + backLabel, 14, MUTED);
+        statusText = text(getString(R.string.media_episode_controls, backLabel), 14, MUTED);
         page.addView(statusText);
         focusItem(grid, Math.max(0, savedIndex));
     }
@@ -1224,12 +1315,12 @@ public final class MainActivity extends Activity {
             cell.setPadding(dp(16), dp(12), dp(16), dp(12));
             cell.setBackground(focusBackground());
             cell.setLayoutParams(new android.widget.AbsListView.LayoutParams(-1, dp(126)));
-            TextView title = text(movie.optString("name", "未命名"), 21, Color.WHITE);
+            TextView title = text(movieTitle(movie, null), 21, Color.WHITE);
             title.setTypeface(null, Typeface.BOLD);
             title.setMaxLines(2);
             cell.addView(title, new LinearLayout.LayoutParams(-1, 0, 1));
-            TextView source = text((isFavorite(movie) ? "已收藏  ·  " : "")
-                    + movie.optString("sourceName") + "  ·  " + movie.optString("year"), 14, ACCENT);
+            int summaryId = isFavorite(movie) ? R.string.media_saved_summary : R.string.media_summary;
+            TextView source = text(getString(summaryId, movie.optString("sourceName"), movie.optString("year")), 14, ACCENT);
             source.setSingleLine(true);
             cell.addView(source);
             TextView remarks = text(movie.optString("remarks", movie.optString("typeName")), 13, MUTED);
@@ -1256,17 +1347,19 @@ public final class MainActivity extends Activity {
         playbackHud.setPadding(dp(38), dp(16), dp(38), dp(18));
         playbackHud.setBackgroundColor(0xD9101828);
         playbackTitle = text("", 23, Color.WHITE);
+        playbackTitle.setMaxLines(2);
+        playbackTitle.setEllipsize(android.text.TextUtils.TruncateAt.END);
         playbackHud.addView(playbackTitle);
-        playbackTime = text("正在准备…", 16, ACCENT);
+        playbackTime = text(getString(R.string.media_preparing), 16, ACCENT);
         playbackHud.addView(playbackTime);
         playbackProgress = new ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal);
         playbackProgress.setMax(1000);
         playbackHud.addView(playbackProgress, full(7));
         LinearLayout controls = row();
-        previousEpisodeButton = button("上一集", view -> playEpisode(episodeIndex - 1));
-        playPauseButton = button("暂停", view -> togglePlayback());
-        nextEpisodeButton = button("下一集", view -> playEpisode(episodeIndex + 1));
-        Button settingsButton = button("播放设置", view -> showPlaybackSettings());
+        previousEpisodeButton = button(getString(R.string.media_previous), view -> playEpisode(episodeIndex - 1));
+        playPauseButton = button(getString(R.string.media_pause), view -> togglePlayback());
+        nextEpisodeButton = button(getString(R.string.media_next), view -> playEpisode(episodeIndex + 1));
+        Button settingsButton = button(getString(R.string.media_playback), view -> showPlaybackSettings());
         Button[] playbackButtons = {previousEpisodeButton, playPauseButton, nextEpisodeButton, settingsButton};
         for (Button control : playbackButtons) {
             control.setId(View.generateViewId());
@@ -1276,7 +1369,7 @@ public final class MainActivity extends Activity {
             controls.addView(control, params);
         }
         playbackHud.addView(controls);
-        playbackHud.addView(text("确认：暂停 / 播放    左右：快退 / 快进 10 秒    下键：播放按钮    上键 / 菜单：选集和线路    返回：退出播放", 14, MUTED));
+        playbackHud.addView(text(getString(R.string.media_controls), 14, MUTED));
         FrameLayout.LayoutParams hudParams = new FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM);
         root.addView(playbackHud, hudParams);
         playbackLoading = new ProgressBar(this);
@@ -1340,15 +1433,15 @@ public final class MainActivity extends Activity {
                     resumePosition = player == null ? 0 : player.getCurrentPosition();
                     proxyPlayback = true;
                     resumePlay = true;
-                    toast("直连失败，正在尝试通过服务器代理");
+                    toast(getString(R.string.media_proxy_fallback));
                     releasePlayer();
                     createPlayer();
                 } else {
                     hasPlaybackError = true;
                     playbackLoading.setVisibility(View.GONE);
-                    new AlertDialog.Builder(MainActivity.this).setTitle("此来源暂时无法播放")
-                        .setMessage("可能是片源不可用、网络受限，或电视不支持该视频编码。请重试或返回更换来源。\n\n错误代码：" + error.errorCode)
-                        .setPositiveButton("重试", (dialog, which) -> {
+                    new AlertDialog.Builder(MainActivity.this).setTitle(R.string.media_playback_error)
+                        .setMessage(getString(R.string.media_playback_error_hint, error.errorCode))
+                        .setPositiveButton(R.string.media_retry, (dialog, which) -> {
                             if (player != null) {
                                 episodeIndex = Math.max(0, player.getCurrentMediaItemIndex());
                                 resumePosition = Math.max(0, player.getCurrentPosition());
@@ -1358,7 +1451,7 @@ public final class MainActivity extends Activity {
                             releasePlayer();
                             createPlayer();
                         })
-                        .setNegativeButton("返回选集", (dialog, which) -> showDetail()).show();
+                        .setNegativeButton(R.string.media_back_episodes, (dialog, which) -> showDetail()).show();
                 }
             }
         });
@@ -1376,10 +1469,13 @@ public final class MainActivity extends Activity {
             if (state != PLAYING || player == null) return;
             long duration = player.getDuration();
             long position = player.getCurrentPosition();
-            String title = selectedMovie.optString("name") + "  ·  第 " + (episodeIndex + 1) + " 集  ·  " + (proxyPlayback ? "服务器代理" : "直连");
+            String title = getString(R.string.media_player_title, movieTitle(selectedMovie,
+                    detail == null ? null : detail.optJSONObject("videoInfo")),
+                    episodeIndex + 1, getString(proxyPlayback ? R.string.media_proxy : R.string.media_direct));
             float speed = player.getPlaybackParameters().speed;
-            if (speed != 1f) title += "  ·  " + speed + "×";
-            String time = (player.isPlaying() ? "" : "已暂停  ") + formatTime(position) + " / " + (duration > 0 ? formatTime(duration) : "--:--");
+            if (speed != 1f) title = getString(R.string.media_player_speed, title, Float.toString(speed));
+            String time = getString(player.isPlaying() ? R.string.media_playing_time : R.string.media_paused_time,
+                    formatTime(position), duration > 0 ? formatTime(duration) : "--:--");
             if (!playbackTitle.getText().toString().equals(title)) playbackTitle.setText(title);
             if (!playbackTime.getText().toString().equals(time)) playbackTime.setText(time);
             int progress = duration > 0 ? (int) Math.min(1000, position * 1000 / duration) : 0;
@@ -1411,7 +1507,8 @@ public final class MainActivity extends Activity {
         previousEpisodeButton.setAlpha(hasPrevious ? 1f : 0.4f);
         nextEpisodeButton.setEnabled(hasNext);
         nextEpisodeButton.setAlpha(hasNext ? 1f : 0.4f);
-        String label = pausedAtEpisodeEnd || player.getPlaybackState() == Player.STATE_ENDED ? "重新播放" : player.getPlayWhenReady() ? "暂停" : "播放";
+        String label = getString(pausedAtEpisodeEnd || player.getPlaybackState() == Player.STATE_ENDED
+                ? R.string.media_replay : player.getPlayWhenReady() ? R.string.media_pause : R.string.media_play);
         if (!playPauseButton.getText().toString().equals(label)) playPauseButton.setText(label);
         if (restoreFocus) playPauseButton.requestFocus();
     }
@@ -1437,8 +1534,8 @@ public final class MainActivity extends Activity {
 
     private void playEpisode(int index) {
         if (player == null) return;
-        if (index < 0) { toast("已经是第一集"); return; }
-        if (index >= episodes.length()) { toast("已经是最后一集"); return; }
+        if (index < 0) { toast(getString(R.string.media_first)); return; }
+        if (index >= episodes.length()) { toast(getString(R.string.media_last)); return; }
         saveWatchProgress(true);
         pausedAtEpisodeEnd = false;
         player.seekTo(index, 0);
@@ -1452,8 +1549,13 @@ public final class MainActivity extends Activity {
     private void playbackMenu() {
         if (player == null) return;
         showHud();
-        String[] options = {"上一集", "下一集", "选择集数", proxyPlayback ? "切换为直接播放" : "切换为服务器代理", "播放设置", "从头播放本集", favoriteLabel(selectedMovie), "返回选集"};
-        new AlertDialog.Builder(this).setTitle("播放选项").setItems(options, (dialog, which) -> {
+        String[] options = {
+            getString(R.string.media_previous), getString(R.string.media_next), getString(R.string.media_choose),
+            getString(proxyPlayback ? R.string.media_switch_direct : R.string.media_switch_proxy),
+            getString(R.string.media_playback), getString(R.string.media_restart),
+            favoriteLabel(selectedMovie), getString(R.string.media_back_episodes)
+        };
+        new AlertDialog.Builder(this).setTitle(R.string.media_options).setItems(options, (dialog, which) -> {
             if (player == null) return;
             if (which == 0) {
                 playEpisode(episodeIndex - 1);
@@ -1461,11 +1563,11 @@ public final class MainActivity extends Activity {
                 playEpisode(episodeIndex + 1);
             } else if (which == 2) {
                 String[] labels = new String[episodes.length()];
-                for (int i = 0; i < labels.length; i++) labels[i] = "第 " + (i + 1) + " 集";
-                new AlertDialog.Builder(this).setTitle("选择集数").setSingleChoiceItems(labels, episodeIndex, (choice, index) -> {
+                for (int i = 0; i < labels.length; i++) labels[i] = getString(R.string.media_episode, i + 1);
+                new AlertDialog.Builder(this).setTitle(R.string.media_choose).setSingleChoiceItems(labels, episodeIndex, (choice, index) -> {
                     playEpisode(index);
                     choice.dismiss();
-                }).setNegativeButton("取消", null).show();
+                }).setNegativeButton(R.string.media_cancel, null).show();
             } else if (which == 3) {
                 resumePosition = player.getCurrentPosition();
                 resumePlay = player.getPlayWhenReady();
@@ -1477,7 +1579,7 @@ public final class MainActivity extends Activity {
             else if (which == 5) { pausedAtEpisodeEnd = false; player.seekTo(0); player.play(); }
             else if (which == 6) toggleFavorite(selectedMovie);
             else showDetail();
-        }).setNegativeButton("取消", null).show();
+        }).setNegativeButton(R.string.media_cancel, null).show();
     }
 
     @Override public boolean dispatchKeyEvent(KeyEvent event) {
@@ -1557,7 +1659,7 @@ public final class MainActivity extends Activity {
                 handler.post(() -> {
                     if (!watchSaveWarningShown && !isFinishing() && !isDestroyed()) {
                         watchSaveWarningShown = true;
-                        toast("观看进度暂时无法保存，本次播放仍可继续。");
+                        toast(getString(R.string.media_progress_error));
                     }
                 });
             }
@@ -1597,8 +1699,8 @@ public final class MainActivity extends Activity {
         else if (state == PLAYING) showDetail();
         else if (state == DETAIL) returnFromDetail();
         else if (state == WATCH_HISTORY || state == FAVORITES) showHome(state);
-        else new AlertDialog.Builder(this).setTitle("退出 LibreTV 客厅版？")
-            .setPositiveButton("退出", (dialog, which) -> finish()).setNegativeButton("继续使用", null).show();
+        else new AlertDialog.Builder(this).setTitle(getString(R.string.media_exit_prompt, getString(R.string.app_name)))
+            .setPositiveButton(R.string.media_exit, (dialog, which) -> finish()).setNegativeButton(R.string.media_stay, null).show();
     }
 
     private void hideKeyboard() {

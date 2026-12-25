@@ -1,5 +1,14 @@
 # 更新记录 · Changelog
 
+## 0.1.4
+
+Android `versionCode 5`
+
+- 登录页和首页新增「中文 / EN」入口，默认跟随系统，也可以指定简体中文或英文。登录、搜索、收藏、选集、播放设置和错误提示均已适配两种语言。
+- 切换时保留当前连接与本机记录。片名、简介、字幕等片源内容保持原文。
+
+Choose **System default**, **简体中文** or **English** from **中文 / EN** on the sign-in or home screen. The app remembers your choice, including after an upgrade or restart. You can switch languages without signing in again or losing local history. Source metadata and subtitles stay in their original language.
+
 ## 0.1.3
 
 Android `versionCode 4`

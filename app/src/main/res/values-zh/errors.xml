@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="err_server_address">请输入 LibreTV 服务器地址。</string>
+    <string name="err_server_scheme">服务器地址必须以 http:// 或 https:// 开头。</string>
+    <string name="err_server_root">请输入有效的服务器根地址，不要包含账号、查询参数或片段。</string>
+    <string name="err_server_path">请输入服务器根地址，不要包含页面或 API 路径。</string>
+    <string name="err_server_port">服务器端口必须在 1 到 65535 之间。</string>
+    <string name="err_server_format">服务器地址格式不正确，请检查主机名和端口。</string>
+    <string name="err_password">请输入访问密码。</string>
+    <string name="err_sign_in">登录未成功，请检查访问密码后重试。</string>
+    <string name="err_session">服务器未返回可用的登录会话，请检查服务配置。</string>
+    <string name="err_query">请输入搜索关键词。</string>
+    <string name="err_sources">请先选择至少一个点播源。</string>
+    <string name="err_movie">影片信息不完整，请重新选择搜索结果。</string>
+    <string name="err_media_missing">媒体地址为空，请尝试其他来源。</string>
+    <string name="err_media_unsupported">媒体地址格式不受支持，请尝试其他来源。</string>
+    <string name="err_media_invalid">媒体地址格式不正确，请尝试其他来源。</string>
+    <string name="err_unauthorized">未登录、密码不正确或登录已过期，请重新登录。</string>
+    <string name="err_redirect">服务器返回重定向，请使用最终的 LibreTV 服务根地址。</string>
+    <string name="err_timeout">连接或读取服务器超时，请检查电视与服务器的网络后重试。</string>
+    <string name="err_bad_response">服务器返回的数据格式不正确，请确认地址指向 LibreTV 服务。</string>
+    <string name="err_unreachable">无法读取 LibreTV 服务，请检查服务器地址、服务状态和局域网连接。</string>
+    <string name="err_response_large">服务器返回的数据过大，请减少搜索范围后重试。</string>
+    <string name="err_bad_request">请求参数无效，请检查输入或数据源配置。</string>
+    <string name="err_forbidden">服务器拒绝了请求，请检查服务配置。</string>
+    <string name="err_not_found">找不到 LibreTV 接口，请检查服务器地址和版本。</string>
+    <string name="err_rate_limit">请求过于频繁，请稍后重试。</string>
+    <string name="err_http">LibreTV 服务暂时不可用（HTTP %1$d），请稍后重试。</string>
+    <string name="err_favorite_add">影片信息不完整，无法收藏。</string>
+    <string name="err_favorite_remove">影片信息不完整，无法取消收藏。</string>
+    <string name="err_favorites_full">收藏已达 %1$d 部，请先移除其他收藏。</string>
+    <string name="err_favorites_clear">无法清空收藏，请重试。</string>
+    <string name="err_favorites_large">收藏数据过大，无法保存。</string>
+    <string name="err_favorites_save">无法保存收藏，请重试。</string>
+    <string name="err_generic">请求失败，请稍后重试。</string>
+</resources>

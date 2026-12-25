@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="err_server_address">Enter your LibreTV server address.</string>
+    <string name="err_server_scheme">Start the address with http:// or https://.</string>
+    <string name="err_server_root">Enter a server address without credentials, query parameters or fragments.</string>
+    <string name="err_server_path">Use the server root address without a page or API path.</string>
+    <string name="err_server_port">Enter a port between 1 and 65535.</string>
+    <string name="err_server_format">Check the server name and port.</string>
+    <string name="err_password">Enter your password.</string>
+    <string name="err_sign_in">Sign-in failed. Check your password and try again.</string>
+    <string name="err_session">The server did not start a session. Check its configuration.</string>
+    <string name="err_query">Enter a title to search.</string>
+    <string name="err_sources">Select at least one video source.</string>
+    <string name="err_movie">Title details are missing. Choose another result.</string>
+    <string name="err_media_missing">No video address was provided. Try another source.</string>
+    <string name="err_media_unsupported">Unsupported video address. Try another source.</string>
+    <string name="err_media_invalid">Invalid video address. Try another source.</string>
+    <string name="err_unauthorized">Incorrect password or expired session. Sign in again.</string>
+    <string name="err_redirect">The server redirected the request. Enter the final LibreTV server address.</string>
+    <string name="err_timeout">The server timed out. Check the network connection and try again.</string>
+    <string name="err_bad_response">Unexpected server response. Check that the address points to LibreTV.</string>
+    <string name="err_unreachable">Cannot reach LibreTV. Check the server address, server status and network.</string>
+    <string name="err_response_large">The response is too large. Narrow your search and try again.</string>
+    <string name="err_bad_request">Invalid request. Check your input or source settings.</string>
+    <string name="err_forbidden">Access denied. Check the server configuration.</string>
+    <string name="err_not_found">LibreTV endpoint not found. Check the server address and version.</string>
+    <string name="err_rate_limit">Too many requests. Try again later.</string>
+    <string name="err_http">LibreTV is unavailable (HTTP %1$d). Try again later.</string>
+    <string name="err_favorite_add">Cannot add this title to Favorites. Details are missing.</string>
+    <string name="err_favorite_remove">Cannot remove this favorite. Title details are missing.</string>
+    <string name="err_favorites_full">Favorites limit reached (%1$d). Remove a title first.</string>
+    <string name="err_favorites_clear">Could not clear Favorites. Try again.</string>
+    <string name="err_favorites_large">Favorites data is too large to save.</string>
+    <string name="err_favorites_save">Could not save Favorites. Try again.</string>
+    <string name="err_generic">Request failed. Try again later.</string>
+</resources>
