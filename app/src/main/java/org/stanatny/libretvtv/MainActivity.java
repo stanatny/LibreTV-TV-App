@@ -69,6 +69,7 @@ public final class MainActivity extends Activity {
     private SharedPreferences preferences;
     private Resources interfaceResources;
     private Button languageButton;
+    private UpdateController updates;
     private CredentialStore credentials;
     private SearchHistory searchHistory;
     private WatchHistory watchHistory;
@@ -125,8 +126,10 @@ public final class MainActivity extends Activity {
         watchHistory = new WatchHistory(getApplicationContext());
         favorites = new FavoriteStore(getApplicationContext());
         playbackPreferences = new PlaybackPreferences(getApplicationContext());
+        updates = new UpdateController(this);
         immersive();
         showLogin(null, true);
+        updates.start();
     }
 
     @Override public Resources getResources() {
@@ -135,6 +138,15 @@ public final class MainActivity extends Activity {
 
     private String languagePreference() {
         return preferences.getString(AppLanguage.KEY, AppLanguage.SYSTEM);
+    }
+
+    private Button updateSelector() {
+        Button action = button(getString(R.string.update_title), v -> {
+            hideKeyboard();
+            updates.show();
+        });
+        updates.bind(action);
+        return action;
     }
 
     private Button languageSelector() {
@@ -294,7 +306,10 @@ public final class MainActivity extends Activity {
         title.setTypeface(null, Typeface.BOLD);
         LinearLayout header = row();
         header.addView(title, new LinearLayout.LayoutParams(0, -2, 1));
-        header.addView(languageSelector());
+        header.addView(updateSelector());
+        LinearLayout.LayoutParams languageMargin = new LinearLayout.LayoutParams(-2, -2);
+        languageMargin.leftMargin = dp(9);
+        header.addView(languageSelector(), languageMargin);
         page.addView(header);
         page.addView(text(getString(R.string.login_intro), 17, MUTED));
         ScrollView scroll = new ScrollView(this);
@@ -465,6 +480,7 @@ public final class MainActivity extends Activity {
     private void setLoginBusy(boolean busy) {
         loginButton.setEnabled(!busy);
         languageButton.setEnabled(!busy);
+        updates.setEnabled(!busy);
         addressInput.setEnabled(!busy);
         passwordInput.setEnabled(!busy);
         rememberPassword.setEnabled(!busy);
@@ -639,7 +655,7 @@ public final class MainActivity extends Activity {
         Button saved = button(getString(R.string.media_favorites), v -> enterLibrary(FAVORITES));
         Button recent = button(getString(R.string.home_history), v -> enterLibrary(WATCH_HISTORY));
         Button[] actions = {saved, recent, button(getString(R.string.media_playback), v -> showPlaybackSettings()),
-                button(getString(R.string.home_sources), v -> showSources()), button(getString(R.string.media_connection), v -> confirmDisconnect()), languageSelector()};
+                button(getString(R.string.home_sources), v -> showSources()), button(getString(R.string.media_connection), v -> confirmDisconnect()), updateSelector(), languageSelector()};
         for (Button action : actions) {
             action.setTextSize(16);
             action.setMinWidth(0);
@@ -1686,7 +1702,18 @@ public final class MainActivity extends Activity {
         }
     }
 
+    @Override protected void onResume() {
+        super.onResume();
+        updates.onResume();
+    }
+
+    @Override protected void onPause() {
+        updates.onPause();
+        super.onPause();
+    }
+
     @Override protected void onDestroy() {
+        updates.close();
         generation++;
         if (loginAttempt != null) { loginAttempt.cancel(); loginAttempt = null; }
         releasePlayer();

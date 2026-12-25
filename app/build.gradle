@@ -16,8 +16,8 @@ android {
         applicationId 'org.stanatny.libretvtv'
         minSdk 21
         targetSdk 35
-        versionCode 5
-        versionName '0.1.4'
+        versionCode providers.gradleProperty('tvVersionCode').orElse('6').get().toInteger()
+        versionName providers.gradleProperty('tvVersionName').orElse('0.1.5').get()
         testInstrumentationRunner 'androidx.test.runner.AndroidJUnitRunner'
     }
     signingConfigs {
@@ -49,6 +49,7 @@ android {
 }
 
 dependencies {
+    implementation 'androidx.core:core:1.8.0'
     implementation 'androidx.media3:media3-exoplayer:1.8.1'
     implementation 'androidx.media3:media3-exoplayer-hls:1.8.1'
     implementation 'androidx.media3:media3-ui:1.8.1'

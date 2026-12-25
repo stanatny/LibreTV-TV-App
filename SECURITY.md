@@ -15,3 +15,13 @@ Use [GitHub private vulnerability reporting](https://github.com/stanatny/LibreTV
 - **Network**　The TV sends the password and search requests to the configured server. Use HTTPS because HTTP sends data without transport encryption. Session cookies stay in memory and are sent only to the matching scheme, host and port. Direct playback exposes the TV's network requests to the media provider.
 - **Device**　Password saving defaults to on. Android Keystore protects key material. Server addresses, queries, favorites, progress and preferences live in private app storage. Anyone using the TV can access automatic sign-in, favorites and local history.
 - **Removal**　From Connection settings, return to sign-in and choose **清除记住的密码** to remove saved credentials. Clear searches, watch history and favorites on their respective screens. Clearing watch history erases resume positions for favorites while keeping the saved titles. Clearing favorites keeps Recently watched and its progress. Clear app data in Android settings to reset all local state.
+
+## 应用内更新 · In-app updates
+
+发行版默认在启动时向 GitHub 请求公开版本信息，包括有新版时的更新清单和签名。GitHub 会收到常规网络请求及其来源 IP。检查不包含 LibreTV 地址、密码、登录凭据、搜索词或观看记录。在「更新」里可以关闭启动检查，仍可手动查询。
+
+选择「下载并安装」后才会下载 APK。应用会校验清单签名、文件大小和 SHA-256、包名、版本及与本机应用一致的签名证书。用户在电视系统中确认安装。请通过私密渠道报告[更新流程](docs/UPDATES.md)中的异常。
+
+Release builds contact GitHub at startup by default to check public release metadata, including the manifest and signature for an available update. GitHub receives a normal network request including the source IP. Checks exclude the LibreTV address, credentials, queries and watch history. You can disable startup checks under **Updates** and still check manually.
+
+APK downloads start only after you choose **Download and install**. The app verifies the manifest signature, file length, SHA-256 digest, package, version and signing certificate against the installed app. Confirm installation in the system UI. Report problems with the [update process](docs/UPDATES.md#on-the-tv) privately.

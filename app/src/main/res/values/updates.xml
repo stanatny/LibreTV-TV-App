@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="update_title">Updates</string>
+    <string name="update_badge">Updates •</string>
+    <string name="update_current">Updates · Current version %1$s</string>
+    <string name="update_automatic">Check for updates at startup</string>
+    <string name="update_alpha">Include Alpha releases</string>
+    <string name="update_explain">Check GitHub for stable releases. Downloads require your approval.</string>
+    <string name="update_alpha_hint">Check stable and Alpha releases. Alpha builds may be unstable.</string>
+    <string name="update_check">Check now</string>
+    <string name="update_install">Download and install</string>
+    <string name="update_open">Continue</string>
+    <string name="update_close">Close</string>
+    <string name="update_cancel">Cancel download</string>
+    <string name="update_checking">Checking GitHub Releases…</string>
+    <string name="update_empty">No releases have been published yet.</string>
+    <string name="update_latest">No newer version on the selected channel.</string>
+    <string name="update_stable">Stable</string>
+    <string name="update_available">Available: %1$s · %2$s · %3$s</string>
+    <string name="update_invalid">Missing release files or invalid signed manifest. Update stopped.</string>
+    <string name="update_blocked">This release requires a newer TV system or has no higher Android version code.</string>
+    <string name="update_failed">Could not check for updates. Check access to GitHub and try again.</string>
+    <string name="update_rate">GitHub rate limit reached. Try again after %1$s.</string>
+    <string name="update_download">Downloading %1$d%%</string>
+    <string name="update_verifying">Verifying APK and signing certificate…</string>
+    <string name="update_bad_apk">APK verification failed. The installed app has not changed.</string>
+    <string name="update_download_failed">Download failed. Check the connection and free space, then retry.</string>
+    <string name="update_permission">Allow this app to install updates in TV settings, then return here.</string>
+    <string name="update_permission_failed">Installation not allowed. Retry or install a matching signed APK via USB.</string>
+    <string name="update_installer">Confirm the update in the system installer.</string>
+    <string name="update_installer_failed">Cannot open the installer. You can install a matching signed APK via USB.</string>
+    <string name="update_ready">Verified update ready. Select Continue to install it.</string>
+    <string name="update_debug">Updates are unavailable in debug builds.</string>
+    <string name="update_found">LibreTV %1$s is available. Open Updates to review it.</string>
+    <string name="update_alpha_channel" translatable="false">Alpha</string>
+</resources>

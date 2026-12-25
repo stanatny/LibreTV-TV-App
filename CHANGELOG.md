@@ -1,5 +1,14 @@
 # 更新记录 · Changelog
 
+## 0.1.5
+
+Android `versionCode 6`
+
+- 登录页和首页新增[「更新」](docs/UPDATES.md)。默认启动时检查正式版，可以关闭自动检查或选择同时接收 Alpha 测试版。
+- 下载前需要确认。安装前会检查独立签名的更新清单、安装包完整性、版本、包名和签名证书，再交给电视系统确认安装。
+
+Open [Updates](docs/UPDATES.md#on-the-tv) from sign-in or Home. Stable checks at startup are on by default. You can turn them off or opt in to Alpha builds. Downloads require your approval. The app verifies the signed manifest, file integrity, version, package and signing certificate before asking you to confirm installation on the TV.
+
 ## 0.1.4
 
 Android `versionCode 5`

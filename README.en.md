@@ -30,6 +30,12 @@ Switching languages keeps your signed-in session, recent searches, favorites and
 
 On a shared TV, consider unchecking **Remember password**. It is on by default. When enabled, the app encrypts the saved password and signs in to the last successful server on the next cold start. You can cancel the attempt or enter a new password if the server rejects the old one. [Security and local data](SECURITY.md)
 
+## Update the app
+
+If you have 0.1.4 or earlier, install 0.1.5 or later with the same signing certificate over the existing app once. Keep the old app installed to preserve your data.
+
+Open **Updates** from sign-in or Home. The app checks for stable releases at startup and waits 24 hours after each successful check before checking automatically again. Choose **Include Alpha releases** for early access. Turning it off keeps your installed version until a newer stable build is available. Choose **Download and install** and confirm on your TV. [Read the update guide](docs/UPDATES.md#on-the-tv)
+
 ## Favorites and resume
 
 Hold OK on a search result to add or remove a favorite. You can also do this from the episode screen or playback menu. To save a show you've already watched, open **History** and hold OK on its entry.
