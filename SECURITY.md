@@ -20,10 +20,14 @@ Use [GitHub private vulnerability reporting](https://github.com/stanatny/LibreTV
 
 ## 应用内更新 · In-app updates
 
-发行版默认在启动时向 GitHub 请求公开版本信息，包括有新版时的更新清单和签名。GitHub 会收到常规网络请求及其来源 IP。检查不包含 LibreTV 地址、密码、登录凭据、搜索词或观看记录。在「更新」里可以关闭启动检查，仍可手动查询。
+发行版默认在启动时向 GitHub 请求公开版本列表，发现新版本后获取清单和签名。从 0.2.0-alpha.3 起，遇到网络故障、限流或用户选择「本次尝试 Gitee」时，应用会访问 Gitee。实际访问的平台和文件分发服务可看到请求路径和来源 IP。更新请求不包含 LibreTV 地址、密码、登录凭据、搜索词或观看记录。在「更新」里可以关闭启动检查，仍可手动查询。
+
+两处使用相同的签名文件和内置验证公钥。如果已经选定版本，切换来源只重试该版本。清单验签或 APK 校验失败会停止更新。
 
 选择「下载并安装」后才会下载 APK。应用会校验清单签名、文件大小和 SHA-256、包名、版本及与本机应用一致的签名证书。用户在电视系统中确认安装。请通过私密渠道报告[更新流程](docs/UPDATES.md)中的异常。
 
-Release builds contact GitHub at startup by default to check public release metadata, including the manifest and signature for an available update. GitHub receives a normal network request including the source IP. Checks exclude the LibreTV address, credentials, queries and watch history. You can disable startup checks under **Updates** and still check manually.
+By default, release builds request the public release list from GitHub at startup, then fetch the manifest and signature for an available update. From 0.2.0-alpha.3, a network failure, rate limit or **Try Gitee once** can send requests to Gitee. The providers and file hosts used can see the requested paths and source IP. Requests exclude your LibreTV address, credentials, searches and watch history. Disable startup checks under **Updates** to check manually only.
+
+Both sources serve the same signed files. The app uses one pinned verification key and keeps the selected version when switching sources. If manifest or APK verification fails, the update stops.
 
 APK downloads start only after you choose **Download and install**. The app verifies the manifest signature, file length, SHA-256 digest, package, version and signing certificate against the installed app. Confirm installation in the system UI. Report problems with the [update process](docs/UPDATES.md#on-the-tv) privately.

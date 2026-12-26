@@ -21,7 +21,7 @@ final class UpdateManifest {
     private static final String PUBLIC_KEY_HEX = "3059301306072a8648ce3d020106082a8648ce3d030107034200049333e48ae23b87668d78b9746044dfd2f5cf72090dfdc4c9aadfa148358de87cdc5296b9612880ef5a50c06453ff1538058bfaaa4b0577deddef46a77c8af1aa";
     private static final String PACKAGE = "org.stanatny.libretvtv";
     final long versionCode;
-    private final long size;
+    final long size;
     private final byte[] sha256;
 
     private UpdateManifest(long versionCode, long size, byte[] sha256) {
@@ -40,9 +40,22 @@ final class UpdateManifest {
                 expectedSize, deviceSdk);
     }
 
+    /** Gitee omits asset lengths. Read the APK length only after verifying the signed bytes. */
+    static UpdateManifest parseGitee(byte[] json, byte[] signature, String expectedVersion,
+            String expectedName, int deviceSdk) throws IOException {
+        return parseSigned(hex(PUBLIC_KEY_HEX), json, signature, expectedVersion, expectedName,
+                0, deviceSdk, true);
+    }
+
     /** The trust anchor is supplied by parse(), never by a release asset or the catalog. */
     static UpdateManifest parseSigned(byte[] publicKey, byte[] json, byte[] signature,
             String expectedVersion, String expectedName, long expectedSize, int deviceSdk)
+            throws IOException {
+        return parseSigned(publicKey, json, signature, expectedVersion, expectedName, expectedSize, deviceSdk, false);
+    }
+
+    static UpdateManifest parseSigned(byte[] publicKey, byte[] json, byte[] signature,
+            String expectedVersion, String expectedName, long expectedSize, int deviceSdk, boolean gitee)
             throws IOException {
         if (json == null || json.length == 0 || json.length > ReleaseCatalog.MAX_MANIFEST
                 || signature == null || signature.length == 0 || signature.length > ReleaseCatalog.MAX_SIGNATURE) {
@@ -73,7 +86,7 @@ final class UpdateManifest {
                     || !("LibreTV-TV-" + expectedVersion + ".apk").equals(expectedName)
                     || !expectedName.equals(fields.get("fileName"))
                     || code < 1 || code > Integer.MAX_VALUE || sdk < 21 || sdk > Integer.MAX_VALUE
-                    || length < 1 || length > ReleaseCatalog.MAX_APK || length != expectedSize
+                    || length < 1 || length > ReleaseCatalog.MAX_APK || (!gitee && length != expectedSize)
                     || !(digest instanceof String) || !((String) digest).matches("[0-9a-f]{64}")) {
                 throw new IOException("Update metadata does not match the selected release");
             }

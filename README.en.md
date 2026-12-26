@@ -41,9 +41,11 @@ On a shared TV, consider unchecking **Remember password**. It is on by default. 
 
 ## Update the app
 
-If you have 0.1.4 or earlier, install 0.1.5 or later with the same signing certificate over the existing app once. Keep the old app installed to preserve your data.
+Starting with **0.2.0-alpha.3**, the app checks [GitHub](https://github.com/stanatny/LibreTV-TV-App/releases) first and tries [Gitee](https://gitee.com/stanatbj/libretv-tv-app/releases) if a request fails or hits a rate limit. If an older build cannot reach GitHub, install a newer APK with the same signer via USB. Keep the existing app installed to preserve local data.
 
-Open **Updates** from sign-in or Home. The app checks for stable releases at startup and waits 24 hours after each successful check before checking automatically again. Choose **Include Alpha releases** for early access. Turning it off keeps your installed version until a newer stable build is available. Choose **Download and install** and confirm on your TV. [Read the update guide](docs/UPDATES.md#on-the-tv)
+Open **Updates** from sign-in or Home. On compact screens, open **More** first. The status line shows the current source. Select **Try Gitee once** to check the mirror directly. The next regular check still prefers GitHub.
+
+The app checks for stable releases at startup and waits 24 hours after each successful check before checking automatically again. Choose **Include Alpha releases** for early access. Turning it off keeps your installed version until a newer stable build is available. Choose **Download and install** and confirm on your TV. [Read the update guide](docs/UPDATES.md#on-the-tv)
 
 ## Favorites and resume
 

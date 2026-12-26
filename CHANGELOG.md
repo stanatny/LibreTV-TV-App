@@ -1,5 +1,14 @@
 # 更新记录 · Changelog
 
+## 0.2.0-alpha.3
+
+Android `versionCode 9`
+
+- 默认优先使用 GitHub。在检查版本、读取更新清单或下载 APK 时遇到网络故障或限流，会尝试 Gitee。更新窗口显示当前来源，也可选择「本次尝试 Gitee」。
+- 两个来源使用相同的签名和校验规则。安装前仍须确认，正式版通道不会自动接收 Alpha。
+
+The updater tries GitHub first and can switch to Gitee on network errors or rate limits. The dialog shows the current source. Choose **Try Gitee once** to test the mirror without changing the default. Both sources require the same signed manifest, APK checks and installation confirmation.
+
 ## 0.2.0-alpha.2
 
 Android `versionCode 8`

@@ -41,9 +41,11 @@ A bilingual Android TV client with direct Apple CMS search and optional self-hos
 
 ## 更新应用
 
-使用 0.1.4 或更早版本时，先手动覆盖安装一次同签名的 0.1.5 或更高版本。保留原应用和数据。
+从 **0.2.0-alpha.3** 起，应用优先从 [GitHub](https://github.com/stanatny/LibreTV-TV-App/releases) 检查和下载更新。请求失败或受限时会尝试 [Gitee](https://gitee.com/stanatbj/libretv-tv-app/releases)。旧版无法访问 GitHub 时，可用 U 盘覆盖安装同签名的新版 APK。保留原应用即可保留本机记录。
 
-登录页和首页都能打开「更新」。默认在启动时检查正式版，检查成功后间隔 24 小时再自动检查。想试用新功能，可勾选「接收 Alpha 测试版」。取消勾选后会保留当前版本，等待更高的正式版。发现新版本后，选择「下载并安装」，再在电视系统中确认。[查看更新说明](docs/UPDATES.md)
+在登录页或首页打开「更新」，小屏先打开「更多」。状态行显示当前来源。选「本次尝试 Gitee」可以单独检查备用源，下次常规检查仍优先使用 GitHub。
+
+默认在启动时检查正式版，检查成功后间隔 24 小时再自动检查。想试用新功能，可勾选「接收 Alpha 测试版」。取消勾选不会降级。发现新版本后，选择「下载并安装」，再在电视系统中确认。[查看更新说明](docs/UPDATES.md)
 
 ## 收藏与追剧
 

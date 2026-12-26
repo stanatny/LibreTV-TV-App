@@ -29,13 +29,15 @@ import java.util.concurrent.Future;
 /** Checks never use the LibreTV session. APK transfer and installation require a user gesture. */
 final class UpdateController {
     private static final String AUTO = "automatic", ALPHA = "alpha", NEXT = "next_check",
-            LIMIT = "rate_limit", FAILURES = "failures", HINT = "available_version";
+            LIMIT = "rate_limit", MIRROR_LIMIT = "gitee_rate_limit",
+            FAILURES = "failures", HINT = "available_version";
     private static final ExecutorService IO = Executors.newSingleThreadExecutor();
     private final Handler main = new Handler(Looper.getMainLooper());
     private final Activity host;
     private final SharedPreferences prefs;
     private final File target;
-    private Button opener;
+    private Button opener, tryMirror;
+    private boolean fromMirror;
     private AlertDialog dialog;
     private CheckBox automatic, alpha;
     private TextView status, hint, notes;
@@ -43,7 +45,6 @@ final class UpdateController {
     private volatile boolean foreground;
     private volatile int generation;
     private Future<?> task;
-    private List<ReleaseCatalog.Release> catalog;
     private ReleaseCatalog.Release release;
     private UpdateManifest manifest;
     private int message, percent;
@@ -73,7 +74,7 @@ final class UpdateController {
         });
         refreshBadge();
         if (UpdatePolicy.due(prefs.getBoolean(AUTO, true), System.currentTimeMillis(),
-                prefs.getLong(NEXT, 0), prefs.getLong(LIMIT, 0))) check(false);
+                prefs.getLong(NEXT, 0), 0)) check(false);
     }
 
     void bind(Button button) { opener = button; refreshBadge(); }
@@ -123,7 +124,7 @@ final class UpdateController {
             prefs.edit().putBoolean(ALPHA, enabled).remove(HINT).apply();
             invalidateOffer();
             refreshBadge();
-            if (!checking) check(catalog != null);
+            if (!checking) check(false);
         });
         body.addView(automatic);
         body.addView(alpha);
@@ -133,6 +134,12 @@ final class UpdateController {
         notes = text(15);
         body.addView(hint);
         body.addView(status);
+        tryMirror = new Button(host);
+        tryMirror.setText(R.string.update_try_gitee);
+        tryMirror.setAllCaps(false);
+        tryMirror.setMinHeight(dp(48));
+        tryMirror.setOnClickListener(v -> check(true));
+        body.addView(tryMirror);
         body.addView(notes);
         ScrollView scroll = new ScrollView(host);
         scroll.addView(body);
@@ -162,6 +169,7 @@ final class UpdateController {
         boolean locked = downloading || installing || waitingForPermission;
         automatic.setEnabled(!locked);
         alpha.setEnabled(!locked);
+        tryMirror.setEnabled(!locked && !checking);
         hint.setText(optedIn() ? R.string.update_alpha_hint : R.string.update_explain);
         String title = "";
         if (checking) title = host.getString(R.string.update_checking);
@@ -174,13 +182,13 @@ final class UpdateController {
             String extra;
             if (message == R.string.update_rate) {
                 String time = DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.SHORT,
-                        host.getResources().getConfiguration().locale).format(new Date(prefs.getLong(LIMIT, 0)));
+                        host.getResources().getConfiguration().locale).format(new Date(prefs.getLong(fromMirror ? MIRROR_LIMIT : LIMIT, 0)));
                 extra = host.getString(message, time);
             } else if (message == R.string.update_download) extra = host.getString(message, percent);
             else extra = host.getString(message);
             title = title.isEmpty() ? extra : title + "\n" + extra;
         }
-        status.setText(title);
+        status.setText(host.getString(R.string.update_source, fromMirror ? "Gitee" : "GitHub", title));
         String description = release == null ? "" : release.notes;
         notes.setVisibility(description.isEmpty() || locked ? View.GONE : View.VISIBLE);
         notes.setText(description);
@@ -207,43 +215,78 @@ final class UpdateController {
         main.post(() -> { if (active && generation == id) action.run(); });
     }
 
-    private void check(boolean reuse) {
+    private boolean githubLimited() {
+        return prefs.getLong(LIMIT, 0) > System.currentTimeMillis();
+    }
+
+    private UpdateRoute route(int id, boolean useMirror) {
+        return new UpdateRoute(useMirror, prefs.getLong(MIRROR_LIMIT, 0), new UpdateRoute.Observer() {
+            @Override public boolean cancelled() { return generation != id; }
+
+            @Override public void switchedToMirror() {
+                post(id, () -> {
+                    fromMirror = true;
+                    percent = 0;
+                    render();
+                });
+            }
+
+            @Override public void limited(boolean gitee, long retryAt) {
+                prefs.edit().putLong(gitee ? MIRROR_LIMIT : LIMIT,
+                        Math.max(retryAt, System.currentTimeMillis() + 1000)).apply();
+            }
+        });
+    }
+
+    private void check(boolean mirrorOnly) {
         if (!active || checking || downloading || installing || waitingForPermission) return;
         invalidateOffer();
-        if (prefs.getLong(LIMIT, 0) > System.currentTimeMillis()) {
-            message = R.string.update_rate;
-            render();
-            return;
-        }
         checking = true;
         int id = ++generation;
         boolean includeAlpha = optedIn();
-        List<ReleaseCatalog.Release> cached = reuse ? catalog : null;
-        if (!reuse) catalog = null;
+        fromMirror = mirrorOnly || githubLimited();
+        UpdateRoute route = route(id, fromMirror);
+        String known = prefs.getString(HINT, null);
         render();
         task = IO.submit(() -> {
             int failure = R.string.update_failed;
             try {
-                List<ReleaseCatalog.Release> list = cached == null ? ReleaseNetwork.list() : cached;
-                ReleaseCatalog.Release newest = ReleaseCatalog.select(list, BuildConfig.VERSION_NAME, includeAlpha);
-                UpdateManifest signed = null;
-                if (newest != null) {
-                    byte[] json = ReleaseNetwork.read(newest.manifest);
-                    byte[] sig = ReleaseNetwork.read(newest.signature);
-                    failure = R.string.update_invalid;
-                    signed = UpdateManifest.parse(json, sig, newest.version, newest.apk.name,
-                            newest.apk.size, Build.VERSION.SDK_INT);
-                    if (signed.versionCode <= BuildConfig.VERSION_CODE) throw new UpdateManifest.Incompatible();
+                List<ReleaseCatalog.Release> list = route.request(gitee ->
+                        gitee ? ReleaseNetwork.giteeList() : ReleaseNetwork.list());
+                ReleaseCatalog.Release candidate = ReleaseCatalog.select(list, BuildConfig.VERSION_NAME, includeAlpha);
+                if (route.onMirror() && UpdateRoute.behind(known, candidate)) {
+                    failure = R.string.update_behind;
+                    throw new IOException();
                 }
+                ReleaseCatalog.Release selected = candidate;
+                UpdateManifest signed = null;
+                if (candidate != null) {
+                    // A metadata transport failure retries both files for this exact version.
+                    // Signature checks happen outside the retry boundary.
+                    byte[][] pair = route.request(gitee -> {
+                        ReleaseCatalog.Release src = gitee && !candidate.gitee ? candidate.asGitee() : candidate;
+                        return new byte[][]{ReleaseNetwork.read(src.manifest), ReleaseNetwork.read(src.signature)};
+                    });
+                    failure = R.string.update_invalid;
+                    signed = candidate.gitee
+                            ? UpdateManifest.parseGitee(pair[0], pair[1], candidate.version,
+                                    candidate.apk.name, Build.VERSION.SDK_INT)
+                            : UpdateManifest.parse(pair[0], pair[1], candidate.version, candidate.apk.name,
+                                    candidate.apk.size, Build.VERSION.SDK_INT);
+                    if (signed.versionCode <= BuildConfig.VERSION_CODE) throw new UpdateManifest.Incompatible();
+                    if (route.onMirror()) {
+                        selected = candidate.gitee ? candidate.withApkSize(signed.size) : candidate.asGitee();
+                    }
+                }
+                ReleaseCatalog.Release newest = selected;
                 UpdateManifest result = signed;
                 post(id, () -> {
-                    catalog = list;
                     checking = false;
-                    if (includeAlpha != optedIn()) { check(true); return; }
+                    if (includeAlpha != optedIn()) { check(mirrorOnly); return; }
                     release = newest;
                     manifest = result;
                     SharedPreferences.Editor edit = prefs.edit().putLong(NEXT,
-                            System.currentTimeMillis() + UpdatePolicy.DAY).remove(FAILURES).remove(LIMIT);
+                            System.currentTimeMillis() + UpdatePolicy.DAY).remove(FAILURES);
                     if (newest == null) {
                         edit.remove(HINT);
                         message = list.isEmpty() ? R.string.update_empty : R.string.update_latest;
@@ -264,8 +307,7 @@ final class UpdateController {
                         : error instanceof ReleaseCatalog.InvalidRelease ? R.string.update_invalid : failure;
                 post(id, () -> {
                     checking = false;
-                    if (error instanceof ReleaseNetwork.RateLimited) saveLimit((ReleaseNetwork.RateLimited) error);
-                    if (includeAlpha != optedIn()) { check(false); return; }
+                    if (includeAlpha != optedIn()) { check(mirrorOnly); return; }
                     int attempts = Math.min(10, prefs.getInt(FAILURES, 0) + 1);
                     prefs.edit().putInt(FAILURES, attempts)
                             .putLong(NEXT, System.currentTimeMillis() + UpdatePolicy.retryDelay(attempts)).apply();
@@ -274,10 +316,6 @@ final class UpdateController {
                 });
             }
         });
-    }
-
-    private void saveLimit(ReleaseNetwork.RateLimited limit) {
-        prefs.edit().putLong(LIMIT, Math.max(limit.retryAtMillis, System.currentTimeMillis() + 1000)).apply();
     }
 
     private boolean eligible(ReleaseCatalog.Release item, UpdateManifest proof) {
@@ -294,14 +332,11 @@ final class UpdateController {
 
     private void download() {
         if (downloading || checking || installing || !eligible(release, manifest)) return;
-        if (prefs.getLong(LIMIT, 0) > System.currentTimeMillis()) {
-            message = R.string.update_rate;
-            render();
-            return;
-        }
         ReleaseCatalog.Release item = release;
         UpdateManifest proof = manifest;
         int id = ++generation;
+        fromMirror = item.gitee || githubLimited();
+        UpdateRoute route = route(id, fromMirror);
         percent = 0;
         downloading = true;
         message = R.string.update_download;
@@ -314,12 +349,17 @@ final class UpdateController {
                 if (folder == null || (!folder.isDirectory() && !folder.mkdirs())
                         || folder.getUsableSpace() < item.apk.size * 2) throw new IOException();
                 temp = File.createTempFile("download-", ".part", folder);
-                final int[] last = {-1};
-                ReleaseNetwork.download(item.apk, temp, (received, total) -> {
-                    int progress = (int) (received * 100 / total);
-                    if (progress == last[0]) return;
-                    last[0] = progress;
-                    post(id, () -> { percent = progress; render(); });
+                File destination = temp;
+                route.request(gitee -> {
+                    ReleaseCatalog.Release src = gitee && !item.gitee ? item.asGitee() : item;
+                    final int[] last = {-1};
+                    ReleaseNetwork.download(src.apk, destination, (received, total) -> {
+                        int progress = (int) (received * 100 / total);
+                        if (progress == last[0]) return;
+                        last[0] = progress;
+                        post(id, () -> { percent = progress; render(); });
+                    });
+                    return null;
                 });
                 verifying = true;
                 post(id, () -> { message = R.string.update_verifying; render(); });
@@ -339,10 +379,7 @@ final class UpdateController {
                 int reason = verifying ? R.string.update_bad_apk : R.string.update_download_failed;
                 post(id, () -> {
                     downloading = false;
-                    if (error instanceof ReleaseNetwork.RateLimited) {
-                        saveLimit((ReleaseNetwork.RateLimited) error);
-                        message = R.string.update_rate;
-                    } else message = reason;
+                    message = error instanceof ReleaseNetwork.RateLimited ? R.string.update_rate : reason;
                     render();
                 });
             } finally {

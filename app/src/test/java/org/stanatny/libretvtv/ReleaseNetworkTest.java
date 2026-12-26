@@ -1,6 +1,7 @@
 package org.stanatny.libretvtv;
 
 import org.json.JSONArray;
+import org.json.JSONObject;
 import org.junit.Rule;
 import org.junit.Test;
 import org.junit.rules.TemporaryFolder;
@@ -189,5 +190,128 @@ public final class ReleaseNetworkTest {
         assertEquals(apk.size, progress.get(progress.size() - 1).longValue());
         assertThrows(IOException.class, () -> ReleaseNetwork.download(apk, file, null, new Requests()));
         assertArrayEquals("abc".getBytes(StandardCharsets.UTF_8), Files.readAllBytes(file.toPath()));
+    }
+
+    private static final String MIRROR = "https://gitee.com/" + ReleaseCatalog.GITEE_REPOSITORY;
+
+    private static JSONObject giteeRelease(String version) throws Exception {
+        JSONObject item = ReleaseCatalogTest.release(version);
+        item.remove("draft");
+        JSONArray assets = item.getJSONArray("assets");
+        for (int i = 0; i < assets.length(); i++) {
+            JSONObject asset = assets.getJSONObject(i);
+            asset.remove("size");
+            asset.remove("state");
+            asset.put("browser_download_url", MIRROR + "/releases/download/v" + version
+                    + "/" + asset.getString("name"));
+        }
+        return item;
+    }
+
+    private static Reply giteePage(JSONObject item) {
+        return new Reply(200, new JSONArray().put(item).toString());
+    }
+
+    private static ReleaseCatalog.Release mirror() throws Exception {
+        return ReleaseCatalog.select(ReleaseNetwork.giteeList(new Requests(giteePage(giteeRelease("1.0.1")))),
+                "1.0.0", false);
+    }
+
+    @Test public void giteePaginatesOldestFirstUsingOnlyItsOwnApi() throws Exception {
+        Reply first = giteePage(giteeRelease("1.0.1")).header("Link",
+                "<https://example.org/>; rel='next', <https://example.org/>; rel='last'");
+        Reply last = giteePage(giteeRelease("1.1.0-alpha.2")).header("Link",
+                "<https://example.org/>; rel='prev'");
+        Requests requests = new Requests(first, last);
+        List<ReleaseCatalog.Release> entries = ReleaseNetwork.giteeList(requests);
+        String endpoint = "https://gitee.com/api/v5/repos/" + ReleaseCatalog.GITEE_REPOSITORY
+                + "/releases?per_page=100&page=";
+        assertEquals(Arrays.asList(endpoint + "1", endpoint + "2"), requests.urls);
+        assertEquals("1.0.1", ReleaseCatalog.select(entries, "1.0.0", false).version);
+        assertEquals("1.1.0-alpha.2", ReleaseCatalog.select(entries, "1.0.0", true).version);
+        assertNull(ReleaseCatalog.select(entries, "1.1.0-alpha.2", true));
+        assertEquals("application/json", first.getRequestProperty("Accept"));
+        assertNull(first.getRequestProperty("X-GitHub-Api-Version"));
+        assertNull(first.getRequestProperty("Authorization"));
+        assertNull(first.getRequestProperty("Cookie"));
+        assertTrue(first.closed && last.closed);
+        assertThrows(IOException.class, () -> ReleaseNetwork.list(
+                new Requests(giteePage(giteeRelease("1.0.1")))));
+        assertThrows(IOException.class, () -> ReleaseNetwork.giteeList(
+                new Requests(first, new Reply(503, ""))));
+    }
+
+    @Test public void giteeEnforcesEveryAssetOriginAndChannel() throws Exception {
+        JSONObject bad = giteeRelease("1.0.1");
+        JSONObject meta = bad.getJSONArray("assets").getJSONObject(1);
+        String original = meta.getString("browser_download_url");
+        for (String url : new String[]{original + "?x", original.replace(MIRROR, "https://gitee.com/other/repo"),
+                original.replace("v1.0.1/", "v1.0.2/"), original.replace("https://", "http://"),
+                original.replace("gitee.com", "github.com")}) {
+            meta.put("browser_download_url", url);
+            assertThrows(ReleaseCatalog.InvalidRelease.class, () -> ReleaseCatalog.select(
+                    ReleaseNetwork.giteeList(new Requests(giteePage(bad))), "1.0.0", true));
+        }
+        meta.put("browser_download_url", original);
+        bad.getJSONArray("assets").put(meta);
+        assertThrows(ReleaseCatalog.InvalidRelease.class, () -> ReleaseCatalog.select(
+                ReleaseNetwork.giteeList(new Requests(giteePage(bad))), "1.0.0", true));
+        JSONObject alpha = giteeRelease("1.0.1-alpha.1").put("prerelease", false);
+        assertTrue(ReleaseNetwork.giteeList(new Requests(giteePage(alpha))).isEmpty());
+        JSONObject draft = giteeRelease("1.0.1").put("draft", true);
+        assertTrue(ReleaseNetwork.giteeList(new Requests(giteePage(draft))).isEmpty());
+    }
+
+    @Test public void giteeMetadataFollowsOnlyAttachmentRedirectsAndCapsUnknownSizes() throws Exception {
+        ReleaseCatalog.Release item = mirror();
+        assertTrue(item.gitee);
+        String first = MIRROR + "/attach_files/123/download/" + item.manifest.name;
+        String cdn = "https://foruda.gitee.com/attach_file/456/libretv-tv-1.0.1.json?temporary=value";
+        Requests requests = new Requests(new Reply(302, "").header("Location", first),
+                new Reply(302, "").header("Location", cdn), new Reply(200, "{}"));
+        assertArrayEquals("{}".getBytes(StandardCharsets.UTF_8), ReleaseNetwork.read(item.manifest, requests));
+        assertEquals(Arrays.asList(item.manifest.url, first, cdn), requests.urls);
+        for (String bad : new String[]{first + "?x", first + ".sig", first.replace(MIRROR, "https://gitee.com/x/y"),
+                cdn.replace("foruda.", "other."), cdn.replace("https:", "http:"),
+                cdn.replace("foruda.", "user@foruda."), cdn.replace("456/", "../"),
+                cdn.replace("456/", "456/subdir/"), cdn.replace("456/", "456/%2F"),
+                cdn.replace("foruda.gitee.com", "release-assets.githubusercontent.com")}) {
+            Requests badRoute = new Requests(new Reply(302, "").header("Location", bad));
+            assertThrows(IOException.class, () -> ReleaseNetwork.read(item.manifest, badRoute));
+            assertEquals(1, badRoute.urls.size());
+        }
+        Requests signature = new Requests(new Reply(302, "").header("Location",
+                "https://foruda.gitee.com/attach_file/123/libretv-tv-1.0.1.json.sig.txt?temp=value"),
+                new Reply(200, "sig"));
+        assertArrayEquals("sig".getBytes(StandardCharsets.UTF_8), ReleaseNetwork.read(item.signature, signature));
+        assertThrows(IOException.class, () -> ReleaseNetwork.read(item.manifest,
+                new Requests(new Reply(200, "").header("Content-Length", "65537"))));
+        assertThrows(IOException.class, () -> ReleaseNetwork.read(item.signature,
+                new Requests(new Reply(200, new String(new char[257])))));
+        assertThrows(IOException.class, () -> ReleaseNetwork.read(item.manifest,
+                new Requests(new Reply(200, "login").header("Content-Type", "text/html; charset=utf-8"))));
+    }
+
+    @Test public void giteeDownloadRequiresBoundedSizeAndUsesExactBytes() throws Exception {
+        ReleaseCatalog.Release pending = mirror();
+        assertEquals(0, pending.apk.size);
+        assertThrows(IOException.class, () -> ReleaseNetwork.download(pending.apk, temporary.newFile(),
+                null, new Requests()));
+        assertThrows(IOException.class, () -> pending.withApkSize(0));
+        assertThrows(IOException.class, () -> pending.withApkSize(ReleaseCatalog.MAX_APK + 1L));
+        ReleaseCatalog.Release ready = pending.withApkSize(3);
+        assertThrows(IOException.class, () -> ReleaseNetwork.download(ready.apk, temporary.newFile(),
+                null, new Requests(new Reply(200, "abcd"))));
+        ReleaseCatalog.Release github = candidate();
+        assertFalse(github.gitee);
+        ReleaseCatalog.Release fallback = github.asGitee();
+        assertTrue(fallback.gitee);
+        assertEquals(github.version, fallback.version);
+        assertEquals(github.apk.size, fallback.apk.size);
+        assertEquals(ready.apk.url, fallback.apk.url);
+        assertThrows(IOException.class, () -> fallback.withApkSize(4));
+        File file = temporary.newFile();
+        ReleaseNetwork.download(fallback.apk, file, null, new Requests(new Reply(200, "abc")));
+        assertEquals(3, file.length());
     }
 }

@@ -113,4 +113,18 @@ public final class UpdateManifestTest {
         assertThrows(IOException.class, () -> signed(fields().put("version", "1.3.0")));
         assertThrows(UpdateManifest.Incompatible.class, () -> signed(fields().put("minSdk", 32)));
     }
+
+    @Test public void giteeLengthMustBeBoundedAndSignedEvenWithoutAnApiSize() throws Exception {
+        byte[] key = fixture.getPublic().getEncoded();
+        byte[] bytes = fields().toString().getBytes(StandardCharsets.UTF_8);
+        byte[] sig = sign(bytes);
+        assertEquals(3, UpdateManifest.parseSigned(key, bytes, sig, VERSION, APK, 0, 31, true).size);
+        assertThrows(IOException.class, () -> UpdateManifest.parseSigned(key, bytes, sig, VERSION, APK, 0, 31));
+        assertThrows(IOException.class, () -> UpdateManifest.parseGitee(bytes, sig, VERSION, APK, 31));
+        for (long size : new long[]{0, -1, ReleaseCatalog.MAX_APK + 1L}) {
+            byte[] bad = fields().put("size", size).toString().getBytes(StandardCharsets.UTF_8);
+            assertThrows(IOException.class, () -> UpdateManifest.parseSigned(key, bad, sign(bad),
+                    VERSION, APK, 0, 31, true));
+        }
+    }
 }

@@ -14,6 +14,7 @@ import java.util.regex.Pattern;
 /** Selection is independent of transport and of the currently installed channel. */
 final class ReleaseCatalog {
     static final String REPOSITORY = "stanatny/LibreTV-TV-App";
+    static final String GITEE_REPOSITORY = "stanatbj/libretv-tv-app";
     static final int MAX_APK = 128 * 1024 * 1024;
     static final int MAX_MANIFEST = 64 * 1024;
     static final int MAX_SIGNATURE = 256;
@@ -26,14 +27,29 @@ final class ReleaseCatalog {
 
     static final class InvalidRelease extends IOException {}
 
+    private static String downloadUrl(boolean gitee, String version, String name) {
+        String base = gitee ? "https://gitee.com/" + GITEE_REPOSITORY : "https://github.com/" + REPOSITORY;
+        return base + "/releases/download/v" + version + "/" + name;
+    }
+
     static final class Asset {
         final String name, url;
         final long size;
+        final boolean gitee;
 
         Asset(String name, String url, long size) {
+            this(name, url, size, false);
+        }
+
+        private Asset(String name, String url, long size, boolean gitee) {
+            this.gitee = gitee;
             this.name = name;
             this.url = url;
             this.size = size;
+        }
+
+        private Asset asGitee(String version) {
+            return new Asset(name, downloadUrl(true, version, name), size, true);
         }
 
         void checkDownload(boolean apk) throws InvalidRelease {
@@ -41,29 +57,52 @@ final class ReleaseCatalog {
             int limit = apk ? MAX_APK : suffix.equals(".json") ? MAX_MANIFEST : MAX_SIGNATURE;
             if (!name.startsWith(PRODUCT) || !name.endsWith(suffix)) throw new InvalidRelease();
             String version = name.substring(PRODUCT.length(), name.length() - suffix.length());
-            if (!validVersion(version) || !validFor(version, suffix, limit)) throw new InvalidRelease();
+            // Gitee has no size field. Never start an APK transfer without a verified byte count.
+            if (!validVersion(version) || (apk && size == 0) || !validFor(version, suffix, limit)) {
+                throw new InvalidRelease();
+            }
         }
 
         boolean validFor(String version, String suffix, int max) {
             String expected = PRODUCT + version + suffix;
-            return expected.equals(name) && size > 0 && size <= max
-                    && ("https://github.com/" + REPOSITORY + "/releases/download/v"
-                    + version + "/" + expected).equals(url);
+            return expected.equals(name) && size >= (gitee ? 0 : 1) && size <= max
+                    && downloadUrl(gitee, version, expected).equals(url);
         }
     }
 
     static final class Release {
         final String version, notes;
-        final boolean alpha;
+        final boolean alpha, gitee;
         final Asset apk, manifest, signature;
 
         Release(String version, String notes, boolean alpha, Asset apk, Asset manifest, Asset signature) {
+            this(version, notes, alpha, apk, manifest, signature, false);
+        }
+
+        private Release(String version, String notes, boolean alpha, Asset apk, Asset manifest,
+                        Asset signature, boolean gitee) {
+            this.gitee = gitee;
             this.version = version;
             this.notes = notes;
             this.alpha = alpha;
             this.apk = apk;
             this.manifest = manifest;
             this.signature = signature;
+        }
+
+        Release withApkSize(long size) throws InvalidRelease {
+            if (size < 1 || size > MAX_APK || apk == null || (apk.size != 0 && size != apk.size)) {
+                throw new InvalidRelease();
+            }
+            return new Release(version, notes, alpha, new Asset(apk.name, apk.url, size, gitee),
+                    manifest, signature, gitee);
+        }
+
+        /** Retry the exact version, file names and sizes already selected via GitHub. */
+        Release asGitee() {
+            if (gitee) return this;
+            return new Release(version, notes, alpha, apk.asGitee(version), manifest.asGitee(version),
+                    signature.asGitee(version), true);
         }
     }
 
@@ -83,10 +122,14 @@ final class ReleaseCatalog {
     }
 
     static List<Release> parse(JSONArray page) throws IOException {
+        return parse(page, false);
+    }
+
+    static List<Release> parse(JSONArray page, boolean gitee) throws IOException {
         List<Release> result = new ArrayList<>();
         for (int i = 0; i < page.length(); i++) {
             JSONObject item = page.optJSONObject(i);
-            if (item == null || !(item.opt("draft") instanceof Boolean)) {
+            if (item == null || ((!gitee || item.has("draft")) && !(item.opt("draft") instanceof Boolean))) {
                 throw new IOException("Incomplete release list");
             }
             if (item.optBoolean("draft")) continue;
@@ -106,23 +149,31 @@ final class ReleaseCatalog {
             // Display the release description as bounded plain text, never as a web page.
             if (notes.length() > 640) notes = notes.substring(0, 640) + "…";
             notes = notes.replaceAll("[\\p{Cntrl}&&[^\\n\\t]]|[\u202A-\u202E\u2066-\u2069]", "").trim();
-            result.add(new Release(version, notes, alpha, asset(assets, prefix + ".apk"),
-                    asset(assets, prefix + ".json"), asset(assets, prefix + ".json.sig")));
+            result.add(new Release(version, notes, alpha, asset(assets, prefix + ".apk", gitee),
+                    asset(assets, prefix + ".json", gitee), asset(assets, prefix + ".json.sig", gitee), gitee));
         }
         return result;
     }
 
     /** Preserve incomplete releases until selection so the newest broken one cannot be skipped. */
-    private static Asset asset(JSONArray assets, String expected) {
+    private static Asset asset(JSONArray assets, String expected, boolean gitee) {
         if (assets == null) return null;
         Asset found = null;
         for (int i = 0; i < assets.length(); i++) {
             JSONObject entry = assets.optJSONObject(i);
             if (entry == null || !expected.equals(entry.opt("name"))) continue;
-            Object size = entry.opt("size");
-            if (found != null || !"uploaded".equals(entry.opt("state"))
-                    || !(size instanceof Integer || size instanceof Long)) return null;
-            found = new Asset(expected, entry.optString("browser_download_url"), ((Number) size).longValue());
+            if (found != null || !(entry.opt("browser_download_url") instanceof String)) return null;
+            String url = entry.optString("browser_download_url");
+            if (gitee) {
+                // v5 provides only name and browser_download_url. Sizes come from the signed manifest.
+                if (entry.has("state") && !"uploaded".equals(entry.opt("state"))) return null;
+                found = new Asset(expected, url, 0, true);
+            } else {
+                Object size = entry.opt("size");
+                if (!"uploaded".equals(entry.opt("state"))
+                        || !(size instanceof Integer || size instanceof Long)) return null;
+                found = new Asset(expected, url, ((Number) size).longValue());
+            }
         }
         return found;
     }
