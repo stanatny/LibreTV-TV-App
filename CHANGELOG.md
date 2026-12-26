@@ -6,6 +6,10 @@
 
 Newly saved and recently opened titles move to the top of Favorites. Moving focus or failing to load episodes leaves the order unchanged.
 
+「我的收藏」底部新增操作提示。长按确认键，选择「取消收藏」，即可在列表里直接移除这部剧。
+
+The Favorites screen now shows how to remove a title from the list. Hold OK and choose “Remove from favorites”.
+
 ## 0.2.1-alpha.1
 
 Android `versionCode 14` · 测试版 · Pre-release

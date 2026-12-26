@@ -1196,7 +1196,10 @@ public final class MainActivity extends Activity {
             return true;
         });
         page.addView(list, new LinearLayout.LayoutParams(-1, 0, 1));
-        statusText = text(getString(shortScreen() ? R.string.short_library_controls : R.string.media_library_controls), 14, MUTED);
+        int controls = saved
+                ? (shortScreen() ? R.string.short_favorites_controls : R.string.media_favorites_controls)
+                : (shortScreen() ? R.string.short_library_controls : R.string.media_library_controls);
+        statusText = text(getString(controls), 14, MUTED);
         if (shortScreen()) singleLine(statusText);
         page.addView(statusText);
         int target = Math.min(libraryPosition, entries.size() - 1);

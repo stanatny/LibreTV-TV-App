@@ -8,5 +8,6 @@
     <string name="short_results">Results (%1$d) · Select for episodes · Hold to save</string>
     <string name="short_back">Back</string>
     <string name="short_recent">Recent</string>
+    <string name="short_favorites_controls">Hold OK → Remove from favorites</string>
     <string name="short_library_controls">Hold OK for options · Back to return</string>
 </resources>
