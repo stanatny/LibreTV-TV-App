@@ -1,6 +1,8 @@
 # 更新记录 · Changelog
 
-## 未发布 · Unreleased
+## 0.2.1-alpha.2
+
+Android `versionCode 15` · 测试版 · Pre-release
 
 新收藏或刚打开的剧会排在「我的收藏」首位。只移动焦点或加载选集失败时，顺序保持不变。
 

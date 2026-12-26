@@ -35,8 +35,8 @@ android {
         buildConfigField 'String', 'PUBLIC_SOURCES', publicSources
         minSdk 21
         targetSdk 35
-        versionCode providers.gradleProperty('tvVersionCode').orElse('14').get().toInteger()
-        versionName providers.gradleProperty('tvVersionName').orElse('0.2.1-alpha.1').get()
+        versionCode providers.gradleProperty('tvVersionCode').orElse('15').get().toInteger()
+        versionName providers.gradleProperty('tvVersionName').orElse('0.2.1-alpha.2').get()
         testInstrumentationRunner 'androidx.test.runner.AndroidJUnitRunner'
     }
     signingConfigs {
