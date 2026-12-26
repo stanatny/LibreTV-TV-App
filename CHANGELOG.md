@@ -1,5 +1,13 @@
 # 更新记录 · Changelog
 
+## 0.2.0-alpha.4
+
+Android `versionCode 10`
+
+这是从 Alpha.3 测试覆盖安装的目标版本。更新后可在「更新」窗口确认版本号。沿用原有播放功能、数据格式和更新通道。
+
+This build tests in-place upgrades from Alpha.3. Open Updates to confirm the installed version. Playback, local storage and update channels are unchanged.
+
 ## 0.2.0-alpha.3
 
 Android `versionCode 9`
