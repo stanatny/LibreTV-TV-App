@@ -10,6 +10,7 @@ import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 
 /** Local bookmarks. Progress belongs only to WatchHistory and can be cleared independently. */
@@ -76,6 +77,19 @@ public final class FavoriteStore {
         }
     }
 
+    /** Caller holds LOCK. Never evict a local bookmark or silently truncate an import. */
+    void copyToDirect(String server, Map<String, String> keys) {
+        String key = recordKey(DirectLibrary.ID);
+        List<JSONObject> items = read(key);
+        int initialSize = items.size();
+        for (JSONObject movie : read(recordKey(server))) {
+            if (!DirectLibrary.remap(movie, keys) || indexOf(items, movie) >= 0) continue;
+            if (items.size() >= MAX_ENTRIES) throw ClientError.FAVORITES_FULL.storage();
+            items.add(movie);
+        }
+        if (items.size() != initialSize) write(key, items);
+    }
+
     private List<JSONObject> read(String key) {
         List<JSONObject> items = new ArrayList<>();
         try {
@@ -116,7 +130,7 @@ public final class FavoriteStore {
     }
 
     private static String recordKey(String server) {
-        String origin = ApiClient.normalizeBaseUrl(server);
+        String origin = DirectLibrary.normalizeOrigin(server);
         return "server." + Base64.encodeToString(origin.getBytes(StandardCharsets.UTF_8),
                 Base64.URL_SAFE | Base64.NO_WRAP | Base64.NO_PADDING);
     }

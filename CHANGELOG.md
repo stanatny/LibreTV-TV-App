@@ -1,5 +1,14 @@
 # 更新记录 · Changelog
 
+## 0.2.0-alpha.1
+
+Android `versionCode 7`
+
+- 默认打开电视直连，支持多源并发搜索、选集和播放。可以按域名添加公开点播源，或切换到自建服务器。
+- 直连和服务器的收藏及进度相互独立，可登录后选择复制旧记录。预设接口为可选的构建参数。
+
+TV direct is now the default. Search multiple sources concurrently, add a public Apple CMS host, or switch to your own LibreTV server. Separate libraries allow an optional import of local records after sign-in. Builders can supply public source presets.
+
 ## 0.1.5
 
 Android `versionCode 6`

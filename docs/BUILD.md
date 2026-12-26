@@ -75,6 +75,24 @@ In the emulator, enter `http://10.0.2.2:18999` and the dummy password `fixture-p
 
 On both the sign-in and home screens, open **中文 / EN** with the D-pad. Check the labels, error messages, episode picker and playback controls in both languages. Confirm that switching keeps the session and restarting keeps the language. Finish by selecting **System default**.
 
+## 公开片源预设 · Public source presets
+
+普通构建从空的直连列表开始。需要开箱可用的版本时，向构建命令传入已审核的本地文件。每项只包含显示名称和 HTTPS 标准接口。文件内容会被打进 APK，持有安装包的人可以读取。请勿使用私人地址、密码、密钥或整份服务器配置。更新时沿用同一份预设文件。已有的本机自定义列表优先，用户可以在「片源 → 添加或管理」恢复缺少的预设。
+
+A standard build starts with an empty direct catalog. To ship a preconfigured build, supply a reviewed local file with public names and HTTPS endpoints only. Every value in this file is readable by anyone with the APK. Never include personal addresses, credentials, keys or a server configuration dump. Use the same catalog when preparing updates. Saved choices take precedence. Missing presets can be restored under **Sources → Add or manage**.
+
+```json
+[{"name":"Example","url":"https://video.example.org/api.php/provide/vod"}]
+```
+
+```sh
+./scripts/check.sh -PtvPublicSources=.local/public-sources.json :app:assembleRelease :app:lintRelease
+```
+
+验收时使用独立的测试片源和合成媒体。停用测试 LibreTV 服务器，验证电视冷启动、搜索、选集、播放和重启续播。检查源端未收到登录 Cookie、密码或授权头，再验证切换到自建服务器后可独立登录并使用自己的资料库。
+
+Use a test source with synthetic media. Stop the test LibreTV server and check cold start, search, details, playback and resume across a restart. Confirm no login cookies, passwords or authorization headers reach the source. Check server sign-in and its separate library after switching modes.
+
 ## 自动检查 · Automation
 
 运行 `./scripts/check.sh` 可执行单元测试、Android lint、调试包和设备测试包的构建。设备测试需另行运行。仓库提供[可选的 GitHub Actions 工作流](ci/android.yml)，默认不运行。要在维护的仓库中启用它，请将模板复制到 `.github/workflows/android.yml`，再用有工作流写入权限的账号提交。
@@ -93,6 +111,8 @@ By default, `./gradlew :app:assembleRelease` produces an unsigned APK. Sign your
 | --- | --- |
 | [MainActivity](../app/src/main/java/org/stanatny/libretvtv/MainActivity.java) | 界面、遥控器和播放生命周期 · Screens, remote input and player lifecycle |
 | [AppLanguage](../app/src/main/java/org/stanatny/libretvtv/AppLanguage.java) | 语言选择，英文与中文资源分别位于 [values](../app/src/main/res/values) 和 [values-zh](../app/src/main/res/values-zh) · Language selection and localized resources |
+| [ViewingSession](../app/src/main/java/org/stanatny/libretvtv/ViewingSession.java) / [DirectVod](../app/src/main/java/org/stanatny/libretvtv/DirectVod.java) | 选择连接方式、匿名并发搜索与选集 · Routing, anonymous search and episode lists |
+| [DirectSources](../app/src/main/java/org/stanatny/libretvtv/DirectSources.java) / [DirectLibrary](../app/src/main/java/org/stanatny/libretvtv/DirectLibrary.java) | 片源管理与本机导入 · Direct sources and library import |
 | [ApiClient](../app/src/main/java/org/stanatny/libretvtv/ApiClient.java) | 服务端请求与内存会话 · Server requests and in-memory sessions |
 | [ScopedHttpDataSource](../app/src/main/java/org/stanatny/libretvtv/ScopedHttpDataSource.java) | 媒体请求与重定向 · Media requests and redirects |
 | [CredentialStore](../app/src/main/java/org/stanatny/libretvtv/CredentialStore.java) | 加密密码存储 · Encrypted credential storage |

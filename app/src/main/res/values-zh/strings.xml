@@ -65,7 +65,7 @@
     <string name="search_remove_failed">最近搜索暂时无法删除，请重试。</string>
     <string name="action_close">关闭</string>
     <string name="search_clear_title">清空最近搜索？</string>
-    <string name="search_clear_message">删除此服务器的最近搜索关键词，不影响观看记录。</string>
+    <string name="search_clear_message">删除当前资料库的最近搜索关键词，不影响观看记录。</string>
     <string name="action_clear">清空</string>
     <string name="search_clear_failed">最近搜索暂时无法清空，请重试。</string>
 </resources>

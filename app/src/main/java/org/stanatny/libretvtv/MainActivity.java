@@ -79,7 +79,11 @@ public final class MainActivity extends Activity {
     private int detailParent = HOME, resultPosition, libraryPosition;
     private String librarySelection = "";
     private PlaybackPreferences playbackPreferences;
-    private ApiClient client;
+    private ViewingSession client;
+    private static final String SERVER_MODE = "prefer_server_v2";
+    private Button directButton;
+    private boolean importAfterLogin;
+    private String serverSearch = "";
     private JSONArray sources = new JSONArray();
     private boolean[] selectedSources = new boolean[0];
     private final ArrayList<JSONObject> movies = new ArrayList<>();
@@ -128,7 +132,8 @@ public final class MainActivity extends Activity {
         playbackPreferences = new PlaybackPreferences(getApplicationContext());
         updates = new UpdateController(this);
         immersive();
-        showLogin(null, true);
+        if (preferences.getBoolean(SERVER_MODE, false)) showLogin(null, true);
+        else startDirect();
         updates.start();
     }
 
@@ -172,7 +177,7 @@ public final class MainActivity extends Activity {
                     interfaceResources = AppLanguage.resources(getBaseContext(), choices[index]);
                     // Redraw only the current screen. Keep the authenticated client in memory.
                     if (screen == HOME) {
-                        query = queryInput.getText().toString();
+                        if (queryInput != null) query = queryInput.getText().toString();
                         showHome();
                     } else {
                         showLogin(null, false, true);
@@ -306,7 +311,11 @@ public final class MainActivity extends Activity {
         title.setTypeface(null, Typeface.BOLD);
         LinearLayout header = row();
         header.addView(title, new LinearLayout.LayoutParams(0, -2, 1));
-        header.addView(updateSelector());
+        directButton = button(getString(R.string.direct_mode), v -> startDirect());
+        header.addView(directButton);
+        LinearLayout.LayoutParams updateMargin = new LinearLayout.LayoutParams(-2, -2);
+        updateMargin.leftMargin = dp(9);
+        header.addView(updateSelector(), updateMargin);
         LinearLayout.LayoutParams languageMargin = new LinearLayout.LayoutParams(-2, -2);
         languageMargin.leftMargin = dp(9);
         header.addView(languageSelector(), languageMargin);
@@ -481,6 +490,7 @@ public final class MainActivity extends Activity {
         loginButton.setEnabled(!busy);
         languageButton.setEnabled(!busy);
         updates.setEnabled(!busy);
+        directButton.setEnabled(!busy);
         addressInput.setEnabled(!busy);
         passwordInput.setEnabled(!busy);
         rememberPassword.setEnabled(!busy);
@@ -573,19 +583,28 @@ public final class MainActivity extends Activity {
             if (loginAttempt != attempt || attempt.isCancelled() || state != LOGIN) return;
             loginAttempt = null;
             JSONObject status = result.status;
-            client = candidate;
+            client = ViewingSession.connected(candidate);
             updateFavoriteIds(result.favorites);
             serverVersion = status.optString("version");
             sources = status.optJSONArray("defaultSources");
             if (sources == null) sources = new JSONArray();
             selectedSources = new boolean[sources.length()];
             for (int i = 0; i < selectedSources.length; i++) selectedSources[i] = true;
-            preferences.edit().putString("server", address).apply();
+            preferences.edit().putString("server", address)
+                    .putBoolean(SERVER_MODE, !importAfterLogin && serverSearch.isEmpty()).apply();
             passwordInput.setText("");
             hideKeyboard();
             query = "";
             showHome(favoriteIds.isEmpty() ? HOME : FAVORITES);
             if (result.passwordSaveFailed) toast(getString(R.string.login_save_failed));
+            if (importAfterLogin) {
+                importAfterLogin = false;
+                offerImport(sources, true);
+            } else if (!serverSearch.isEmpty()) {
+                String requested = serverSearch;
+                serverSearch = "";
+                searchKeyword(requested);
+            }
         });
     }
 
@@ -633,7 +652,10 @@ public final class MainActivity extends Activity {
             }
         }
         if (searchButton != null) searchButton.setEnabled(true);
-        if (state != LOGIN && UiErrors.needsLogin(error)) {
+        if (state == HOME && resultCount != null && searchButton != null && movies.isEmpty()) {
+            resultCount.setText(R.string.home_start);
+        }
+        if (state != LOGIN && client != null && !client.isDirect() && UiErrors.needsLogin(error)) {
             new AlertDialog.Builder(this).setTitle(getString(R.string.login_expired)).setMessage(getString(R.string.login_expired_message))
                 .setPositiveButton(getString(R.string.login_again), (dialog, which) -> showLogin(null)).setNegativeButton(getString(R.string.action_cancel), null).show();
         }
@@ -666,8 +688,21 @@ public final class MainActivity extends Activity {
             header.addView(action, params);
         }
         page.addView(header);
-        page.addView(text(getString(R.string.home_server, client.getBaseUrl(),
-                serverVersion.isEmpty() ? getString(R.string.home_version_unknown) : serverVersion), 14, MUTED));
+        StringBuilder enabledNames = new StringBuilder();
+        for (int i = 0; i < selectedSources.length; i++) if (selectedSources[i]) {
+            if (enabledNames.length() > 0) enabledNames.append("   ·   ");
+            enabledNames.append(sources.optJSONObject(i).optString("name"));
+        }
+        TextView route = text(client.isDirect() ? getString(R.string.direct_status, enabledNames)
+                : getString(R.string.home_server, client.libraryId(),
+                serverVersion.isEmpty() ? getString(R.string.home_version_unknown) : serverVersion), 14, MUTED);
+        route.setSingleLine(true);
+        route.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        page.addView(route);
+        if (client.isDirect() && sources.length() == 0) {
+            showDirectSetup();
+            return;
+        }
         LinearLayout searchRow = row();
         queryInput = input(getString(R.string.home_search_hint), InputType.TYPE_CLASS_TEXT);
         queryInput.setContentDescription(getString(R.string.home_search_label));
@@ -726,32 +761,52 @@ public final class MainActivity extends Activity {
         JSONArray enabled = new JSONArray();
         for (int i = 0; i < selectedSources.length; i++) if (selectedSources[i]) enabled.put(sources.optJSONObject(i));
         if (enabled.length() == 0) { showSources(); return; }
-        try { searchHistory.add(client.getBaseUrl(), query); renderSearchHistory(); }
+        try { searchHistory.add(client.libraryId(), query); renderSearchHistory(); }
         catch (Exception error) { toast(getString(R.string.search_history_failed)); }
         hideKeyboard();
         searchButton.setEnabled(false);
         setStatus(getString(R.string.search_busy));
         final String keyword = query;
-        final ApiClient requestClient = client;
-        async(() -> requestClient.search(keyword, enabled), result -> {
-            movies.clear();
-            resultPosition = 0;
-            JSONArray list = result.optJSONArray("list");
-            if (list != null) for (int i = 0; i < Math.min(list.length(), 1500); i++) {
-                JSONObject movie = list.optJSONObject(i);
-                if (movie != null) movies.add(movie);
-            }
-            ((BaseAdapter) resultGrid.getAdapter()).notifyDataSetChanged();
-            String countLabel = getString(R.string.home_results, movies.size());
-            resultCount.setText(countLabel);
-            JSONArray failures = result.optJSONArray("failures");
-            setStatus(failures != null && failures.length() > 0 ? getString(R.string.search_partial, failures.length()) : movies.isEmpty() ? getString(R.string.search_empty) : getString(R.string.search_select));
-            searchButton.setEnabled(true);
-            if (!movies.isEmpty()) focusItem(resultGrid, 0);
-        });
+        final ViewingSession session = client;
+        final int ticket = generation + 1;
+        movies.clear();
+        resultPosition = 0;
+        resultCount.setText(R.string.search_busy);
+        ((BaseAdapter) resultGrid.getAdapter()).notifyDataSetChanged();
+        async(() -> session.search(keyword, enabled, snapshot -> handler.post(() -> {
+            if (ticket == generation && state == HOME && active(session)) renderSearch(snapshot, false);
+        })), result -> renderSearch(result, true));
+    }
+
+    private void renderSearch(JSONObject result, boolean complete) {
+        boolean first = movies.isEmpty();
+        movies.clear();
+        JSONArray list = result.optJSONArray("list");
+        if (list != null) for (int i = 0; i < Math.min(list.length(), 1500); i++) {
+            JSONObject movie = list.optJSONObject(i);
+            if (movie != null) movies.add(movie);
+        }
+        ((BaseAdapter) resultGrid.getAdapter()).notifyDataSetChanged();
+        resultCount.setText(getString(R.string.home_results, movies.size()));
+        JSONArray failures = result.optJSONArray("failures");
+        int failed = failures == null ? 0 : failures.length();
+        if (first && !movies.isEmpty()) focusItem(resultGrid, 0);
+        if (!complete) return;
+        searchButton.setEnabled(true);
+        if (movies.isEmpty() && failed > 0 && client.isDirect()) {
+            setStatus(getString(R.string.direct_unavailable));
+            String keyword = query;
+            new AlertDialog.Builder(this).setTitle(R.string.direct_unavailable)
+                    .setMessage(R.string.direct_try_hint)
+                    .setPositiveButton(R.string.direct_server_search, (d, i) -> useServer(false, keyword))
+                    .setNeutralButton(R.string.home_sources, (d, i) -> showSources())
+                    .setNegativeButton(R.string.action_cancel, null).show();
+        } else setStatus(failed > 0 ? getString(R.string.search_partial, failed)
+                : movies.isEmpty() ? getString(R.string.search_empty) : getString(R.string.search_select));
     }
 
     private void showSources() {
+        if (client.isDirect()) { hideKeyboard(); directSourceDialog(); return; }
         String[] names = new String[sources.length()];
         final boolean[] updated = selectedSources.clone();
         for (int i = 0; i < names.length; i++) names[i] = sources.optJSONObject(i).optString("name", getString(R.string.sources_numbered, i + 1));
@@ -773,7 +828,7 @@ public final class MainActivity extends Activity {
     private void renderSearchHistory() {
         if (recentSearches == null || client == null) return;
         recentSearches.removeAllViews();
-        List<String> words = searchHistory.list(client.getBaseUrl());
+        List<String> words = searchHistory.list(client.libraryId());
         recentSearches.setVisibility(words.isEmpty() ? View.GONE : View.VISIBLE);
         if (words.isEmpty()) return;
         recentSearches.addView(text(getString(R.string.search_recent), 15, MUTED), new LinearLayout.LayoutParams(dp(78), -2));
@@ -796,7 +851,7 @@ public final class MainActivity extends Activity {
     }
 
     private void showAllSearchHistory() {
-        final List<String> words = searchHistory.list(client.getBaseUrl());
+        final List<String> words = searchHistory.list(client.libraryId());
         new AlertDialog.Builder(this).setTitle(getString(R.string.search_recent))
             .setItems(words.toArray(new String[0]), (dialog, which) -> {
                 final String word = words.get(which);
@@ -804,7 +859,7 @@ public final class MainActivity extends Activity {
                     .setItems(new String[]{getString(R.string.search_repeat), getString(R.string.search_remove)}, (action, selected) -> {
                         if (selected == 0) searchKeyword(word);
                         else {
-                            try { searchHistory.remove(client.getBaseUrl(), word); renderSearchHistory(); }
+                            try { searchHistory.remove(client.libraryId(), word); renderSearchHistory(); }
                             catch (Exception error) { toast(getString(R.string.search_remove_failed)); }
                         }
                     }).setNegativeButton(getString(R.string.action_cancel), null).show();
@@ -812,7 +867,7 @@ public final class MainActivity extends Activity {
     }
 
     private void confirmClearSearchHistory() {
-        final String origin = client.getBaseUrl();
+        final String origin = client.libraryId();
         new AlertDialog.Builder(this).setTitle(getString(R.string.search_clear_title))
             .setMessage(getString(R.string.search_clear_message))
             .setPositiveButton(getString(R.string.action_clear), (dialog, which) -> {
@@ -840,13 +895,13 @@ public final class MainActivity extends Activity {
         return getString(isFavorite(movie) ? R.string.media_remove : R.string.media_add);
     }
 
-    private boolean active(ApiClient session) {
+    private boolean active(ViewingSession session) {
         return session == client && !isFinishing() && !isDestroyed();
     }
 
     private void toggleFavorite(JSONObject movie) {
-        final ApiClient session = client;
-        final String origin = session.getBaseUrl();
+        final ViewingSession session = client;
+        final String origin = session.libraryId();
         final boolean add = !isFavorite(movie);
         HISTORY_IO.execute(() -> {
             try {
@@ -857,7 +912,7 @@ public final class MainActivity extends Activity {
                     if (!active(session)) return;
                     updateFavoriteIds(updated);
                     if (state == DETAIL && favoriteButton != null) favoriteButton.setText(favoriteLabel(selectedMovie));
-                    if (state == HOME) ((BaseAdapter) resultGrid.getAdapter()).notifyDataSetChanged();
+                    if (state == HOME && resultGrid != null) ((BaseAdapter) resultGrid.getAdapter()).notifyDataSetChanged();
                     if (state == WATCH_HISTORY || state == FAVORITES) showLibrary(state);
                     toast(getString(add ? R.string.media_added : R.string.media_removed));
                 });
@@ -879,8 +934,8 @@ public final class MainActivity extends Activity {
         state = screen;
         releasePlayer();
         basePage();
-        final ApiClient session = client;
-        final String origin = session.getBaseUrl();
+        final ViewingSession session = client;
+        final String origin = session.libraryId();
         page.addView(text(getString(screen == FAVORITES ? R.string.media_loading_favorites : R.string.media_loading_history), 23, MUTED));
         HISTORY_IO.execute(() -> {
             List<JSONObject> saved = favorites.list(origin);
@@ -1032,6 +1087,7 @@ public final class MainActivity extends Activity {
 
     private void searchAgain(JSONObject movie) {
         showHome();
+        if (queryInput == null) return;
         if (movie.isNull("name") || movie.optString("name").trim().isEmpty()) {
             queryInput.requestFocus();
             return;
@@ -1049,8 +1105,8 @@ public final class MainActivity extends Activity {
     }
 
     private void deleteFromLibrary(int screen, JSONObject movie) {
-        final ApiClient session = client;
-        final String origin = session.getBaseUrl();
+        final ViewingSession session = client;
+        final String origin = session.libraryId();
         HISTORY_IO.execute(() -> {
             try {
                 if (screen == FAVORITES) favorites.clear(origin);
@@ -1060,7 +1116,7 @@ public final class MainActivity extends Activity {
                     if (!active(session)) return;
                     if (screen == FAVORITES) favoriteIds.clear();
                     if (state == WATCH_HISTORY || state == FAVORITES) showLibrary(state);
-                    else if (state == HOME) ((BaseAdapter) resultGrid.getAdapter()).notifyDataSetChanged();
+                    else if (state == HOME && resultGrid != null) ((BaseAdapter) resultGrid.getAdapter()).notifyDataSetChanged();
                 });
             } catch (RuntimeException error) {
                 handler.post(() -> { if (active(session)) toast(getString(R.string.media_delete_failed)); });
@@ -1074,7 +1130,8 @@ public final class MainActivity extends Activity {
             JSONObject source = sources.optJSONObject(i);
             if (source == null) continue;
             boolean nameMatches = source.optString("name").equals(movie.optString("sourceName"));
-            if (source.optString("key").equals(movie.optString("sourceKey")) && nameMatches) return source;
+            if (source.optString("key").equals(movie.optString("sourceKey"))
+                    && (client.isDirect() ? selectedSources[i] : nameMatches)) return source;
             // Fall back by name only on legacy servers that supply no source keys.
             if (nameMatches && source.optString("key").isEmpty()) matchingName = source;
         }
@@ -1190,14 +1247,237 @@ public final class MainActivity extends Activity {
     }
 
     private void confirmDisconnect() {
-        new AlertDialog.Builder(this).setTitle(R.string.media_connection)
-            .setMessage(R.string.media_connection_hint)
-            .setPositiveButton(R.string.media_sign_in, (dialog, which) -> showLogin(null))
-            .setNeutralButton(R.string.media_about, (dialog, which) -> new AlertDialog.Builder(this)
-                .setTitle(getString(R.string.media_app_version, getString(R.string.app_name), BuildConfig.VERSION_NAME))
-                .setMessage(R.string.media_about_body)
-                .setPositiveButton(R.string.media_ok, null).show())
-            .setNegativeButton(R.string.media_cancel, null).show();
+        hideKeyboard();
+        boolean local = client.isDirect();
+        List<String> choices = new ArrayList<>();
+        choices.add(getString(local ? R.string.direct_server : R.string.direct_mode));
+        choices.add(getString(local ? R.string.direct_import : R.string.direct_copy));
+        if (preferences.contains("server")) choices.add(getString(R.string.media_sign_in));
+        choices.add(getString(R.string.media_about));
+        new AlertDialog.Builder(this).setTitle(local ? R.string.direct_mode : R.string.direct_server)
+                .setItems(choices.toArray(new String[0]), (dialog, which) -> {
+                    if (which == 0) {
+                        if (local) useServer(false, ""); else startDirect();
+                    } else if (which == 1) {
+                        if (local) useServer(true, ""); else offerImport(sources, true);
+                    } else if (which == 2 && choices.size() == 4) {
+                        importAfterLogin = false;
+                        serverSearch = "";
+                        showLogin(null);
+                    } else new AlertDialog.Builder(this)
+                            .setTitle(getString(R.string.media_app_version, getString(R.string.app_name), BuildConfig.VERSION_NAME))
+                            .setMessage(R.string.media_about_body)
+                            .setPositiveButton(R.string.media_ok, null).show();
+                }).setNegativeButton(R.string.action_cancel, null).show();
+    }
+
+    private void directAlternatives(JSONObject movie) {
+        new AlertDialog.Builder(this).setTitle(R.string.direct_change)
+                .setItems(new String[]{getString(R.string.direct_find), getString(R.string.direct_server_search)},
+                        (dialog, selected) -> {
+                            if (selected == 0) searchAgain(movie);
+                            else useServer(false, movie.optString("name"));
+                        }).setNegativeButton(R.string.action_cancel, null).show();
+    }
+
+    private void useServer(boolean copy, String keyword) {
+        importAfterLogin = copy;
+        serverSearch = keyword;
+        showLogin(null, true);
+    }
+
+    private void startDirect() {
+        if (loginAttempt != null) { loginAttempt.cancel(); loginAttempt = null; }
+        automaticLoginPending = importAfterLogin = loginFormReady = false;
+        serverSearch = "";
+        generation++;
+        hideKeyboard();
+        releasePlayer();
+        if (client != null) client.clearSession();
+        if (passwordInput != null) {
+            updatingLoginForm = true;
+            passwordInput.setText("");
+            updatingLoginForm = false;
+        }
+        client = ViewingSession.local();
+        preferences.edit().putBoolean(SERVER_MODE, false).apply();
+        sources = DirectSources.load(preferences);
+        selectedSources = new boolean[sources.length()];
+        for (int i = 0; i < selectedSources.length; i++) {
+            selectedSources[i] = sources.optJSONObject(i).optBoolean("enabled", true);
+        }
+        resultPosition = libraryPosition = 0;
+        query = serverVersion = librarySelection = "";
+        movies.clear();
+        proxyPlayback = false;
+        selectedMovie = detail = null;
+        episodes = new JSONArray();
+        updateFavoriteIds(favorites.list(DirectLibrary.ID));
+        showHome(favoriteIds.isEmpty() ? HOME : FAVORITES);
+    }
+
+    private void showDirectSetup() {
+        queryInput = null;
+        searchButton = null;
+        resultGrid = null;
+        recentSearches = null;
+        LinearLayout box = vertical();
+        box.setGravity(Gravity.CENTER_VERTICAL);
+        box.setPadding(dp(28), dp(8), dp(28), dp(8));
+        ScrollView scroll = new ScrollView(this);
+        scroll.setFillViewport(true);
+        scroll.addView(box);
+        page.addView(scroll, new LinearLayout.LayoutParams(-1, 0, 1));
+        TextView title = text(getString(R.string.direct_welcome), 28, Color.WHITE);
+        title.setTypeface(null, Typeface.BOLD);
+        box.addView(title);
+        box.addView(text(getString(R.string.direct_intro), 17, MUTED), spaced(-1, -2));
+        JSONArray presets = DirectSources.presets();
+        boolean existing = preferences.contains("server");
+        Button restore = button(getString(R.string.direct_import), v -> useServer(true, ""));
+        if (existing) box.addView(restore, spaced(-1, 50));
+        if (presets.length() > 0) box.addView(button(getString(R.string.direct_presets, presets.length()),
+                v -> offerImport(presets, false)), spaced(-1, 50));
+        box.addView(button(getString(R.string.direct_add), v -> addSource()), spaced(-1, 50));
+        if (!existing) box.addView(restore, spaced(-1, 50));
+        box.addView(button(getString(R.string.direct_server), v -> useServer(false, "")), spaced(-1, 50));
+        statusText = text(getString(R.string.direct_footnote), 14, MUTED);
+        page.addView(statusText);
+        box.getChildAt(2).requestFocusFromTouch();
+    }
+
+    private void offerImport(JSONArray extra, boolean fromServer) {
+        DirectSources.Merge merge = new DirectSources.Merge(DirectSources.load(preferences), extra);
+        if (merge.matched.isEmpty()) { toast(getString(R.string.direct_empty)); return; }
+        String message = getString(fromServer ? R.string.direct_copy_hint : R.string.direct_consent)
+                + merge.summary();
+        if (merge.skipped > 0) message += getString(R.string.direct_skipped, merge.skipped);
+        AlertDialog.Builder confirm = new AlertDialog.Builder(this)
+                .setTitle(fromServer ? R.string.direct_copy : R.string.direct_enable)
+                .setMessage(message)
+                .setPositiveButton(fromServer ? R.string.direct_copy_all : R.string.direct_enable,
+                        (d, i) -> saveDirect(merge, fromServer))
+                .setNegativeButton(R.string.action_cancel, null);
+        if (fromServer) confirm.setNeutralButton(R.string.direct_only, (d, i) -> saveDirect(merge, false));
+        confirm.show();
+    }
+
+    private void saveDirect(DirectSources.Merge merge, boolean copy) {
+        if (!copy) {
+            DirectSources.save(preferences, merge.all);
+            startDirect();
+            return;
+        }
+        final ViewingSession original = client;
+        if (original.isDirect() || merge.oldToNew.isEmpty()) { toast(getString(R.string.direct_empty)); return; }
+        final AlertDialog busy = new AlertDialog.Builder(this).setMessage(R.string.direct_busy)
+                .setCancelable(false).show();
+        HISTORY_IO.execute(() -> {
+            RuntimeException problem = null;
+            try {
+                new DirectLibrary(getApplicationContext()).copyFrom(original.libraryId(), merge.oldToNew);
+                DirectSources.save(preferences, merge.all);
+            } catch (RuntimeException error) { problem = error; }
+            RuntimeException failure = problem;
+            handler.post(() -> {
+                if (!active(original)) return;
+                busy.dismiss();
+                if (failure != null) { toast(UiErrors.message(this, failure)); return; }
+                startDirect();
+                toast(getString(R.string.direct_copied));
+            });
+        });
+    }
+
+    private void addSource() {
+        LinearLayout form = vertical();
+        form.setPadding(dp(22), dp(6), dp(22), dp(6));
+        EditText address = input(getString(R.string.direct_url), InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_URI);
+        EditText name = input(getString(R.string.direct_name), InputType.TYPE_CLASS_TEXT);
+        address.setContentDescription(getString(R.string.direct_url));
+        name.setContentDescription(getString(R.string.direct_name));
+        address.setSaveEnabled(false);
+        if (android.os.Build.VERSION.SDK_INT >= 26) address.setImportantForAutofill(View.IMPORTANT_FOR_AUTOFILL_NO);
+        form.addView(text(getString(R.string.direct_custom_hint), 15, MUTED));
+        form.addView(address, spaced(-1, 52));
+        form.addView(name, spaced(-1, 52));
+        TextView error = text("", 14, Color.rgb(255, 160, 140));
+        form.addView(error);
+        ScrollView scroll = new ScrollView(this);
+        scroll.addView(form);
+        AlertDialog dialog = new AlertDialog.Builder(this).setTitle(R.string.direct_add).setView(scroll)
+                .setPositiveButton(R.string.action_save, null).setNegativeButton(R.string.action_cancel, null).show();
+        address.requestFocus();
+        dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v -> {
+            try {
+                JSONObject src = DirectSources.source(name.getText().toString(), DirectSources.enteredUrl(address.getText().toString()));
+                DirectSources.Merge added = new DirectSources.Merge(sources, new JSONArray().put(src));
+                if (added.all.length() == sources.length()) { error.setText(R.string.direct_duplicate); return; }
+                DirectSources.save(preferences, added.all);
+                dialog.dismiss();
+                startDirect();
+            } catch (IllegalArgumentException invalid) { error.setText(R.string.direct_invalid); }
+        });
+    }
+
+    private void directSourceDialog() {
+        if (sources.length() == 0) { showDirectSetupChoices(); return; }
+        String[] names = new String[sources.length()];
+        boolean[] selected = selectedSources.clone();
+        for (int i = 0; i < names.length; i++) {
+            JSONObject source = sources.optJSONObject(i);
+            names[i] = source.optString("name") + "  ·  " + java.net.URI.create(source.optString("url")).getRawAuthority();
+        }
+        new AlertDialog.Builder(this).setTitle(R.string.sources_title)
+                .setMultiChoiceItems(names, selected, (d, index, checked) -> selected[index] = checked)
+                .setPositiveButton(R.string.action_save, (d, index) -> {
+                    boolean any = false;
+                    for (boolean value : selected) any |= value;
+                    if (!any) { toast(getString(R.string.sources_required)); return; }
+                    try {
+                        for (int i = 0; i < selected.length; i++) sources.getJSONObject(i).put("enabled", selected[i]);
+                        DirectSources.save(preferences, sources);
+                        startDirect();
+                    } catch (Exception invalid) { toast(getString(R.string.direct_invalid)); }
+                })
+                .setNeutralButton(R.string.direct_manage, (d, i) -> showDirectSetupChoices())
+                .setNegativeButton(R.string.action_cancel, null).show();
+    }
+
+    private void showDirectSetupChoices() {
+        JSONArray presets = DirectSources.presets();
+        List<String> choices = new ArrayList<>();
+        choices.add(getString(R.string.direct_add));
+        choices.add(getString(R.string.direct_import));
+        if (presets.length() > 0) choices.add(getString(R.string.direct_presets, presets.length()));
+        if (sources.length() > 0) choices.add(getString(R.string.direct_remove));
+        new AlertDialog.Builder(this).setTitle(R.string.direct_manage)
+                .setItems(choices.toArray(new String[0]), (d, which) -> {
+                    if (which == 0) addSource();
+                    else if (which == 1) useServer(true, "");
+                    else if (which == 2 && presets.length() > 0) offerImport(presets, false);
+                    else removeDirectSource();
+                }).setNegativeButton(R.string.action_cancel, null).show();
+    }
+
+    private void removeDirectSource() {
+        String[] names = new String[sources.length()];
+        for (int i = 0; i < names.length; i++) names[i] = sources.optJSONObject(i).optString("name");
+        new AlertDialog.Builder(this).setTitle(R.string.direct_remove).setItems(names, (dialog, index) ->
+            new AlertDialog.Builder(this).setTitle(names[index]).setMessage(R.string.direct_remove_hint)
+                .setPositiveButton(R.string.direct_remove, (d, n) -> {
+                    JSONArray rest = new JSONArray();
+                    boolean any = false;
+                    for (int i = 0; i < sources.length(); i++) if (i != index) {
+                        JSONObject item = sources.optJSONObject(i);
+                        rest.put(item);
+                        any |= item.optBoolean("enabled");
+                    }
+                    if (!any && rest.length() > 0) { toast(getString(R.string.sources_required)); return; }
+                    DirectSources.save(preferences, rest);
+                    startDirect();
+                }).setNegativeButton(R.string.action_cancel, null).show()
+        ).setNegativeButton(R.string.action_cancel, null).show();
     }
 
     private void openMovie(JSONObject movie, JSONObject progress) {
@@ -1209,10 +1489,22 @@ public final class MainActivity extends Activity {
             return;
         }
         final int parent = state;
-        final ApiClient session = client;
+        final ViewingSession session = client;
         final LibraryEntry entry = new LibraryEntry(movie, progress);
         setStatus(getString(progress == null ? R.string.media_loading_episodes : R.string.media_loading_progress));
-        async(() -> session.detail(source, movie.optString("vodId")), value -> {
+        async(() -> {
+            try { return session.detail(source, movie.optString("vodId")); }
+            catch (Exception failure) {
+                if (!session.isDirect()) throw failure;
+                return null;
+            }
+        }, value -> {
+            if (value == null) {
+                if (searchButton != null) searchButton.setEnabled(true);
+                setStatus(getString(R.string.media_no_episodes));
+                directAlternatives(movie);
+                return;
+            }
             detail = value;
             episodes = value.optJSONArray("episodes");
             validateEpisodes();
@@ -1249,14 +1541,14 @@ public final class MainActivity extends Activity {
         releasePlayer();
         basePage();
         page.addView(text(getString(R.string.media_loading_details), 23, MUTED));
-        final String origin = client.getBaseUrl();
+        final String origin = client.libraryId();
         final JSONObject movie = selectedMovie;
         final String sourceKey = movie.optString("sourceKey"), vodId = movie.optString("vodId");
         HISTORY_IO.execute(() -> {
             final JSONObject previous = WatchHistory.sanitizeMovie(movie) == null ? null
                     : watchHistory.find(origin, sourceKey, vodId);
             handler.post(() -> {
-                if (ticket == generation && state == DETAIL && client != null && origin.equals(client.getBaseUrl()) && !isFinishing() && !isDestroyed()) renderDetail(previous);
+                if (ticket == generation && state == DETAIL && client != null && origin.equals(client.libraryId()) && !isFinishing() && !isDestroyed()) renderDetail(previous);
             });
         });
     }
@@ -1400,7 +1692,7 @@ public final class MainActivity extends Activity {
 
     private MediaItem mediaItem(int index) {
         String original = episodes.optString(index);
-        String url = proxyPlayback ? client.proxyUrl(original) : original;
+        String url = proxyPlayback ? client.server.proxyUrl(original) : original;
         MediaItem.Builder item = new MediaItem.Builder().setUri(url).setMediaId(Integer.toString(index));
         String path = android.net.Uri.parse(original).getPath();
         boolean nativeVideo = path != null && path.toLowerCase(Locale.ROOT).matches(".*\\.(mp4|m4v|mov|webm|mkv|ts|flv)$");
@@ -1411,8 +1703,10 @@ public final class MainActivity extends Activity {
     private void createPlayer() {
         if (client == null || state != PLAYING || player != null) return;
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
-        final ApiClient playbackClient = client;
-        DefaultDataSource.Factory dataSource = new DefaultDataSource.Factory(this, () -> new ScopedHttpDataSource(playbackClient));
+        final ApiClient playbackClient = client.server;
+        androidx.media3.datasource.DataSource.Factory http = () -> new ScopedHttpDataSource(playbackClient);
+        androidx.media3.datasource.DataSource.Factory dataSource = client.isDirect()
+                ? http : new DefaultDataSource.Factory(this, http);
         player = new ExoPlayer.Builder(this).setMediaSourceFactory(new DefaultMediaSourceFactory(dataSource))
             .setSeekBackIncrementMs(10000).setSeekForwardIncrementMs(10000)
             .setPauseAtEndOfMediaItems(!playbackPreferences.autoNextEnabled()).build();
@@ -1445,7 +1739,7 @@ public final class MainActivity extends Activity {
             }
             @Override public void onPlayerError(PlaybackException error) {
                 if (activityStopped || state != PLAYING || hasPlaybackError) return;
-                if (!proxyPlayback) {
+                if (!client.isDirect() && !proxyPlayback) {
                     resumePosition = player == null ? 0 : player.getCurrentPosition();
                     proxyPlayback = true;
                     resumePlay = true;
@@ -1455,7 +1749,7 @@ public final class MainActivity extends Activity {
                 } else {
                     hasPlaybackError = true;
                     playbackLoading.setVisibility(View.GONE);
-                    new AlertDialog.Builder(MainActivity.this).setTitle(R.string.media_playback_error)
+                    AlertDialog.Builder failure = new AlertDialog.Builder(MainActivity.this).setTitle(R.string.media_playback_error)
                         .setMessage(getString(R.string.media_playback_error_hint, error.errorCode))
                         .setPositiveButton(R.string.media_retry, (dialog, which) -> {
                             if (player != null) {
@@ -1467,7 +1761,10 @@ public final class MainActivity extends Activity {
                             releasePlayer();
                             createPlayer();
                         })
-                        .setNegativeButton(R.string.media_back_episodes, (dialog, which) -> showDetail()).show();
+                        .setNegativeButton(R.string.media_back_episodes, (dialog, which) -> showDetail());
+                    if (client.isDirect()) failure.setNeutralButton(R.string.direct_change,
+                            (dialog, which) -> directAlternatives(selectedMovie));
+                    failure.show();
                 }
             }
         });
@@ -1567,7 +1864,8 @@ public final class MainActivity extends Activity {
         showHud();
         String[] options = {
             getString(R.string.media_previous), getString(R.string.media_next), getString(R.string.media_choose),
-            getString(proxyPlayback ? R.string.media_switch_direct : R.string.media_switch_proxy),
+            getString(client.isDirect() ? R.string.direct_change
+                    : proxyPlayback ? R.string.media_switch_direct : R.string.media_switch_proxy),
             getString(R.string.media_playback), getString(R.string.media_restart),
             favoriteLabel(selectedMovie), getString(R.string.media_back_episodes)
         };
@@ -1585,6 +1883,7 @@ public final class MainActivity extends Activity {
                     choice.dismiss();
                 }).setNegativeButton(R.string.media_cancel, null).show();
             } else if (which == 3) {
+                if (client.isDirect()) { directAlternatives(selectedMovie); return; }
                 resumePosition = player.getCurrentPosition();
                 resumePlay = player.getPlayWhenReady();
                 proxyPlayback = !proxyPlayback;
@@ -1664,7 +1963,7 @@ public final class MainActivity extends Activity {
         long elapsed = android.os.SystemClock.elapsedRealtime();
         if (!force && elapsed - lastWatchSaveElapsed < 5000) return;
         lastWatchSaveElapsed = elapsed;
-        final String origin = client.getBaseUrl();
+        final String origin = client.libraryId();
         final int index = Math.max(0, player.getCurrentMediaItemIndex());
         final JSONObject movie;
         try { movie = new JSONObject(selectedMovie.toString()); }
@@ -1723,6 +2022,7 @@ public final class MainActivity extends Activity {
 
     @Override public void onBackPressed() {
         if (state == LOGIN && loginAttempt != null) cancelLogin();
+        else if (state == LOGIN) startDirect();
         else if (state == PLAYING) showDetail();
         else if (state == DETAIL) returnFromDetail();
         else if (state == WATCH_HISTORY || state == FAVORITES) showHome(state);

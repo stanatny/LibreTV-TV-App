@@ -49,7 +49,7 @@ public final class ScopedHttpDataSource extends BaseDataSource {
                 }
             }
             try {
-                String cookie = client.cookieHeader(new URI(next.toString()));
+                String cookie = client == null ? "" : client.cookieHeader(new URI(next.toString()));
                 if (!cookie.isEmpty()) connection.setRequestProperty("Cookie", cookie);
             } catch (java.net.URISyntaxException e) {
                 throw new IOException("播放地址格式无效", e);

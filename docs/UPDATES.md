@@ -26,6 +26,10 @@ The default channel is stable. Choose **Include Alpha releases** to receive the 
 
 ## 维护者打包 · Prepare release files
 
+发行包如带有公开预设，请在构建时加入[同一份片源配置](BUILD.md#公开片源预设--public-source-presets)。对比上版的预设名称和地址，并确认 APK 不含私人信息。
+
+For builds with public presets, include the [same catalog option](BUILD.md#公开片源预设--public-source-presets) when building the update. Compare names and endpoints with the last build and check the APK for private information.
+
 以下示例只在本机创建文件。需要先按[构建指南](BUILD.md)配置原 APK 发布签名，并准备独立的更新清单签名密钥、Python 3.9+、OpenSSL 和 Android SDK Build Tools。密钥路径由维护者通过 `MANIFEST_KEY` 提供。目标目录必须未创建。按实际版本修改示例，每次发布都要增加 Android 的 `versionCode`，包括从 Alpha 升级到正式版。
 
 The example below only stages local files. Configure [APK signing](BUILD.md) with the existing release identity. You also need the independent manifest signing key, Python 3.9+, OpenSSL and Android SDK Build Tools. Set `MANIFEST_KEY` to the key's path. Use a new destination directory. Replace the example version and increase Android's `versionCode` for every release, including promotions to stable.

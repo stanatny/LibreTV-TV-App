@@ -2,12 +2,12 @@
 
 简体中文 · [English](README.en.md)
 
-An independent Android TV client for self-hosted LibreTV, with Chinese and English menus, favorites and playback resume.
+A bilingual Android TV client with direct Apple CMS search and optional self-hosted LibreTV support.
 
 [![Android 5.0+](https://img.shields.io/badge/Android-5.0%2B-19584e)](app/build.gradle)
 [![MIT](https://img.shields.io/badge/license-MIT-256c88)](LICENSE)
 
-客厅版是连接自建 [LibreTV](https://github.com/LibreSpark/LibreTV) 的独立 Android TV 客户端，支持简体中文和英文。用遥控器搜到想追的剧，长按确认键收藏。下次从「我的收藏」打开就能接着看，无需手机投屏。
+客厅版优先由 Android TV 直接搜索和播放，也能连接自建 [LibreTV](https://github.com/LibreSpark/LibreTV)。支持简体中文和英文。用遥控器搜到想追的剧，长按确认键收藏。下次从「我的收藏」打开就能接着看，无需手机投屏。
 
 | 首页与语言切换 | 选集与续播 | 播放控制 |
 | :---: | :---: | :---: |
@@ -23,10 +23,13 @@ An independent Android TV client for self-hosted LibreTV, with Chinese and Engli
 
 ## 开始使用
 
-1. 准备 Android 5.0（API 21）或更高版本的电视或盒子，以及电视能够访问的 LibreTV 服务。服务端需设置访问密码和默认点播源。已验证的接口版本为 [LibreTV v2.24.4](https://github.com/LibreSpark/LibreTV/releases/tag/v2.24.4)。
-2. 按[构建与安装指南](docs/BUILD.md)生成 APK，通过 U 盘或 ADB 安装。无需 Google Play 服务。
-3. 输入服务器根地址和访问密码，选择「连接并登录」。例如 `https://tv.example.org`，请换成自己的地址。支持指定端口，暂不支持子路径。省略协议时使用 HTTP，建议优先用 HTTPS。
-4. 搜索片名，选择来源和集数。首页的「片源」可以调整参与搜索的来源。「连接设置」可以更换地址、重新登录或清除密码。
+需要 Android 5.0（API 21）或更高版本的电视或盒子。按[构建与安装指南](docs/BUILD.md)生成 APK，通过 U 盘或 ADB 安装。无需 Google Play 服务。
+
+**电视直连**默认打开。带预设的安装包会在首页列出已启用的片源，输入片名即可搜索。源码默认不含预设，首次使用时可添加自己的接口。电视直接请求启用的来源，先显示最早返回的结果。直连不需要 LibreTV 服务器或登录。
+
+- 打开「片源」勾选要搜索的来源，选择「保存」。通过「添加或管理 → 添加片源」输入 Apple CMS 的公开域名或完整接口地址，如 `https://example.org/api.php/provide/vod`。仅填域名时自动补全 HTTPS 和路径。只支持无需账号和查询参数的接口。移除片源后，重新添加同一地址可以找回关联的收藏和进度。
+- 打开「连接设置 → 连接 LibreTV 服务器」切换到服务器模式，输入服务根地址和访问密码。支持指定端口，暂不支持子路径。省略协议时使用 HTTP，建议优先用 HTTPS。已验证 [LibreTV v2.24.4](https://github.com/LibreSpark/LibreTV/releases/tag/v2.24.4)。显式切换后会记住模式，选「电视直连」可切回。
+- 两种模式各有独立的本机资料库。升级后可选「连接设置 → 从 LibreTV 导入」，登录后先核对片源，再选「仅片源」或「片源和记录」。后者复制本机最近搜索、匹配的收藏和进度，保留原记录。两边后续不会自动同步。
 
 **在共享电视上使用时**，可取消默认勾选的「记住密码」。启用时，应用会加密保存密码，下一次冷启动自动连接上次登录成功的服务器。自动登录可取消，密码失效时会提示重新输入。[数据与安全说明](SECURITY.md)
 
@@ -42,7 +45,7 @@ An independent Android TV client for self-hosted LibreTV, with Chinese and Engli
 
 有收藏时，冷启动登录后会默认选中[「我的收藏」](docs/screenshots/favorites.png)。按确认键打开列表，选中剧名再按确认键。没看过的剧会打开选集页，看到一半的剧会从上次停下的位置继续。上一集已经看完时，有下一集就从下一集开头播放，已经看完最后一集则回到选集页。原片源失效时，长按确认键可以按片名重新搜索。
 
-每台电视按服务器分别保存最多 200 条收藏。相同片源和影片 ID 的条目只保留一份，同名剧可收藏不同片源。收藏满时会提示先移除条目。即使一部剧已不在最近 50 条观看记录中，只要还在收藏里，就会保留它的进度。
+电视直连及每个服务器各自保存最多 200 条收藏。相同片源和影片 ID 的条目只保留一份，同名剧可收藏不同片源。收藏满时会提示先移除条目。即使一部剧已不在最近 50 条观看记录中，只要还在收藏里，就会保留它的进度。
 
 若只想重看一部剧，可长按确认键选「删除观看记录」，这部剧会留在收藏里。**清空观看记录**会清除所有收藏剧集的续播位置，保留收藏列表。**清空收藏**会保留「最近观看」里的记录和进度。
 
@@ -61,13 +64,13 @@ An independent Android TV client for self-hosted LibreTV, with Chinese and Engli
 
 ## 播放与记录
 
-- 每个服务器分别保留最近 20 个搜索词和 [50 条观看记录](docs/screenshots/history.png)。点击搜索词即可重搜，搜索和观看记录可分别清空。记录只保存在当前设备。
+- 每个资料库分别保留最近 20 个搜索词和 [50 条观看记录](docs/screenshots/history.png)。点击搜索词即可重搜，搜索和观看记录可分别清空。记录只保存在当前设备。
 - 「播完自动下一集」默认开启。关掉后会停在本集末尾，仍能手动切集。最后一集播完会停止。
 - 「播放设置」支持 0.5× 到 2× 共七档倍速，每档相差 0.25×。默认 1×，下次打开时会记住你的选择。
 - 字幕开关控制独立字幕轨，无法移除已压进画面的字幕。原片源自动、流畅优先和画质优先三种策略只在现有轨道中选择，不进行转码。
-- 电视先直连媒体地址，失败时尝试 LibreTV 的代理接口。播放效果取决于网络、片源和电视支持的编码。
+- 服务器模式下，电视先直连媒体地址，失败时尝试 LibreTV 的代理接口。直连模式可以换源或主动选择用服务器重搜。播放效果取决于网络、片源和电视支持的编码。
 
-当前版本专注点播。应用不内置账号、片源或媒体内容，使用时请连接你有权访问的服务。本项目由社区独立维护，与 LibreTV 官方无隶属关系。
+当前版本专注点播。应用不内置账号或媒体内容，使用时请连接你有权访问的服务。本项目由社区独立维护，与 LibreTV 官方无隶属关系。
 
 ## 开发与参与
 

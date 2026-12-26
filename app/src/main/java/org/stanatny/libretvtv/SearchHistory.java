@@ -69,6 +69,20 @@ public final class SearchHistory {
         }
     }
 
+    /** Keep existing direct searches first, preserving both lists' original order. */
+    void copyToDirect(String server) {
+        synchronized (LOCK) {
+            String key = recordKey(DirectLibrary.ID);
+            List<String> terms = readLocked(key);
+            int initialSize = terms.size();
+            for (String term : readLocked(recordKey(server))) {
+                if (terms.size() == MAX_ENTRIES) break;
+                if (!terms.contains(term)) terms.add(term);
+            }
+            if (terms.size() != initialSize) writeLocked(key, terms);
+        }
+    }
+
     private List<String> readLocked(String key) {
         List<String> result = new ArrayList<>();
         try {
@@ -111,7 +125,7 @@ public final class SearchHistory {
     }
 
     private static String recordKey(String server) {
-        String normalized = ApiClient.normalizeBaseUrl(server);
+        String normalized = DirectLibrary.normalizeOrigin(server);
         return "server." + Base64.encodeToString(normalized.getBytes(StandardCharsets.UTF_8),
                 Base64.URL_SAFE | Base64.NO_WRAP | Base64.NO_PADDING);
     }

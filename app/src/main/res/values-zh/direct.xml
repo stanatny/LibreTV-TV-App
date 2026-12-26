@@ -1,0 +1,34 @@
+<resources>
+    <string name="direct_mode">电视直连</string>
+    <string name="direct_status">电视直连    ·    %1$s</string>
+    <string name="direct_server">连接 LibreTV 服务器</string>
+    <string name="direct_unavailable">部分片源未响应，暂无结果</string>
+    <string name="direct_try_hint">可以更换片源，或登录自建服务器重新搜索这个片名。</string>
+    <string name="direct_server_search">用服务器重搜</string>
+    <string name="direct_change">换源或使用服务器</string>
+    <string name="direct_find">按片名重新搜索</string>
+    <string name="direct_import">从 LibreTV 导入</string>
+    <string name="direct_copy">复制到电视直连</string>
+    <string name="direct_welcome">添加第一个直连片源</string>
+    <string name="direct_intro">电视可直接搜索片源并播放。也可以使用自己的 LibreTV 服务器。</string>
+    <string name="direct_presets">恢复 %1$d 个预设片源</string>
+    <string name="direct_add">添加片源</string>
+    <string name="direct_footnote">请只添加你有权使用的接口。</string>
+    <string name="direct_empty">没有可导入的兼容片源。</string>
+    <string name="direct_copy_hint">请核对下方片源。可一并复制这台电视上的搜索记录、匹配的收藏和观看进度，原记录保留。直连时无需登录，使用电视的人都能查看复制的记录。\n</string>
+    <string name="direct_consent">将补回缺少的公开接口，保留自定义片源及现有选择。搜索时会把片名发给启用的片源。\n</string>
+    <string name="direct_skipped">\n已跳过 %1$d 个不支持的片源。</string>
+    <string name="direct_enable">恢复片源</string>
+    <string name="direct_copy_all">片源和记录</string>
+    <string name="direct_only">仅片源</string>
+    <string name="direct_busy">正在复制到电视直连…</string>
+    <string name="direct_copied">已复制到电视直连，原记录保留。</string>
+    <string name="direct_name">名称（选填）</string>
+    <string name="direct_url">点播接口地址</string>
+    <string name="direct_custom_hint">输入公开的 Apple CMS 域名或完整接口。只填域名时自动补全 HTTPS 和 /api.php/provide/vod。请勿填写密钥。</string>
+    <string name="direct_duplicate">地址已存在或已达到 32 个片源上限。</string>
+    <string name="direct_invalid">请检查地址和名称。仅支持无账号、无参数的 HTTP 或 HTTPS 点播接口。</string>
+    <string name="direct_manage">添加或管理</string>
+    <string name="direct_remove">移除片源</string>
+    <string name="direct_remove_hint">保留关联的收藏和进度。重新添加同一地址即可恢复访问。</string>
+</resources>

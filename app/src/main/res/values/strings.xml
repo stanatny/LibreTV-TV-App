@@ -68,7 +68,7 @@
     <string name="search_remove_failed">Could not remove this search. Try again.</string>
     <string name="action_close">Close</string>
     <string name="search_clear_title">Clear recent searches?</string>
-    <string name="search_clear_message">This removes searches for this server. Your watch history is kept.</string>
+    <string name="search_clear_message">This removes searches in this library. Your watch history is kept.</string>
     <string name="action_clear">Clear</string>
     <string name="search_clear_failed">Could not clear recent searches. Try again.</string>
 </resources>

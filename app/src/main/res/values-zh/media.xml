@@ -32,8 +32,8 @@
     <string name="media_cancel">取消</string>
     <string name="media_confirm_clear_favorites">清空收藏？</string>
     <string name="media_confirm_clear_history">清空观看记录？</string>
-    <string name="media_clear_favorites_effect">移除此服务器的全部收藏，保留最近观看列表中的记录和位置。</string>
-    <string name="media_clear_history_effect">删除此服务器的全部观看记录和续播位置，保留收藏和最近搜索。</string>
+    <string name="media_clear_favorites_effect">移除当前资料库的全部收藏，保留最近观看列表中的记录和位置。</string>
+    <string name="media_clear_history_effect">删除当前资料库的全部观看记录和续播位置，保留收藏和最近搜索。</string>
     <string name="media_clear">清空</string>
     <string name="media_delete_failed">暂时无法删除，请重试。</string>
     <string name="media_no_episodes">此来源没有可播放的集数，请换一个来源</string>
@@ -59,10 +59,9 @@
     <string name="media_done">完成</string>
 
     <string name="media_connection">连接设置</string>
-    <string name="media_connection_hint">返回登录页可修改服务器地址、管理记住的密码；已记住的密码会自动填入。</string>
     <string name="media_sign_in">修改地址 / 重新登录</string>
     <string name="media_about">关于</string>
-    <string name="media_about_body">独立电视客户端，通过你的 LibreTV 服务搜索与选集。\n\n原生播放器：AndroidX Media3 1.8.1（Apache 2.0）。\n\n遥控器：左右快退/快进，确认暂停/播放，上键或菜单键选集及切换线路。\n\n不附带内容或账号；兼容性取决于电视系统和视频格式。</string>
+    <string name="media_about_body">支持电视直连片源，也可以连接自建 LibreTV。\n\n原生播放器：AndroidX Media3 1.8.1（Apache 2.0）。\n\n遥控器：左右快退/快进，确认暂停/播放，上键或菜单键选集及切换线路。\n\n不附带内容或账号；兼容性取决于电视系统和视频格式。</string>
     <string name="media_ok">知道了</string>
 
     <string name="media_source_missing">原片源已不可用</string>

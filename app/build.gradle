@@ -4,6 +4,24 @@ def signingFile = rootProject.file('.local/signing.properties')
 def signing = new Properties()
 if (signingFile.exists()) signingFile.withInputStream { signing.load(it) }
 
+// Plain, optional public endpoints only. Never serialize a server status or user preferences.
+def catalog = []
+if (providers.gradleProperty('tvPublicSources').isPresent()) {
+    def input = rootProject.file(providers.gradleProperty('tvPublicSources').get())
+    def items = new groovy.json.JsonSlurper().parse(input, 'UTF-8')
+    if (!(items instanceof List) || items.size() > 32) throw new GradleException('Invalid public catalog')
+    items.each { item ->
+        if (!(item instanceof Map) || item.keySet() != ['name','url'].toSet() ||
+                !(item.name instanceof String) || !(item.url instanceof String) ||
+                !(item.name ==~ /[\p{L}0-9 _.-]{1,48}/) ||
+                !(item.url ==~ /https:\/\/[a-zA-Z0-9.-]+\/api[.]php\/provide\/vod/)) {
+            throw new GradleException('Expected a public name and a plain HTTPS Apple CMS endpoint')
+        }
+        catalog << [name: item.name, url: item.url]
+    }
+}
+def publicSources = groovy.json.JsonOutput.toJson(groovy.json.JsonOutput.toJson(catalog))
+
 android {
     namespace 'org.stanatny.libretvtv'
     compileSdk 35
@@ -14,10 +32,11 @@ android {
 
     defaultConfig {
         applicationId 'org.stanatny.libretvtv'
+        buildConfigField 'String', 'PUBLIC_SOURCES', publicSources
         minSdk 21
         targetSdk 35
-        versionCode providers.gradleProperty('tvVersionCode').orElse('6').get().toInteger()
-        versionName providers.gradleProperty('tvVersionName').orElse('0.1.5').get()
+        versionCode providers.gradleProperty('tvVersionCode').orElse('7').get().toInteger()
+        versionName providers.gradleProperty('tvVersionName').orElse('0.2.0-alpha.1').get()
         testInstrumentationRunner 'androidx.test.runner.AndroidJUnitRunner'
     }
     signingConfigs {

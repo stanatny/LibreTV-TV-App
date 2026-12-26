@@ -12,6 +12,7 @@ import java.util.Collections;
 import java.util.Comparator;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.regex.Pattern;
 
@@ -35,18 +36,18 @@ public final class WatchHistory {
 
     /** Latest first; every returned list/record/movie is independent of stored data. */
     public List<JSONObject> list(String server) {
-        String origin = ApiClient.normalizeBaseUrl(server);
+        String origin = DirectLibrary.normalizeOrigin(server);
         synchronized (LOCK) { return readLatest(origin, MAX_ENTRIES); }
     }
 
     /** Includes older bookmarks' progress without exposing it in the recent list. */
     public List<JSONObject> listWithFavorites(String server) {
-        String origin = ApiClient.normalizeBaseUrl(server);
+        String origin = DirectLibrary.normalizeOrigin(server);
         synchronized (LOCK) { return read(origin); }
     }
 
     public JSONObject find(String server, String sourceKey, String vodId) {
-        String origin = ApiClient.normalizeBaseUrl(server);
+        String origin = DirectLibrary.normalizeOrigin(server);
         String source = requireId(sourceKey, true);
         String id = requireId(vodId, false);
         synchronized (LOCK) {
@@ -62,7 +63,7 @@ public final class WatchHistory {
 
     /** Call from a worker: durable commit may involve disk IO. */
     public void save(String server, JSONObject movie, int episodeIndex, long positionMs, long durationMs) {
-        String origin = ApiClient.normalizeBaseUrl(server);
+        String origin = DirectLibrary.normalizeOrigin(server);
         JSONObject cleanMovie = sanitizeMovie(movie);
         if (cleanMovie == null) throw new IllegalArgumentException("影片信息不完整，无法保存观看记录。");
         synchronized (LOCK) {
@@ -101,7 +102,7 @@ public final class WatchHistory {
     }
 
     public void remove(String server, String sourceKey, String vodId) {
-        String origin = ApiClient.normalizeBaseUrl(server);
+        String origin = DirectLibrary.normalizeOrigin(server);
         String source = requireId(sourceKey, true);
         String id = requireId(vodId, false);
         synchronized (LOCK) {
@@ -115,12 +116,27 @@ public final class WatchHistory {
     }
 
     public void clear(String server) {
-        String origin = ApiClient.normalizeBaseUrl(server);
+        String origin = DirectLibrary.normalizeOrigin(server);
         synchronized (LOCK) {
             if (!preferences.edit().remove(recordKey(origin)).commit()) {
                 throw new IllegalStateException("无法清除观看记录，请重试。");
             }
         }
+    }
+
+    /** Caller holds LOCK. Preserve completion flags and timestamps, including after a retry. */
+    void copyToDirect(String origin, Map<String, String> keys) {
+        List<JSONObject> records = read(DirectLibrary.ID);
+        int initialSize = records.size();
+        for (JSONObject record : read(origin)) {
+            if (DirectLibrary.remap(record.optJSONObject("movie"), keys)) records.add(record);
+        }
+        if (records.size() == initialSize) return;
+        // Stable sort keeps the local entry on ties. Apply retention after merging all
+        // candidates so a long list of non-favorites cannot displace an older bookmark.
+        List<JSONObject> merged = latestUnique(records, records.size());
+        retainFavoritesBeyondRecent(DirectLibrary.ID, merged);
+        write(DirectLibrary.ID, merged);
     }
 
     private List<JSONObject> read(String origin) {
@@ -143,6 +159,10 @@ public final class WatchHistory {
             // A malformed origin's history must not prevent opening the app.
             return new ArrayList<>();
         }
+        return latestUnique(records, limit);
+    }
+
+    private static List<JSONObject> latestUnique(List<JSONObject> records, int limit) {
         Collections.sort(records, new Comparator<JSONObject>() {
             @Override public int compare(JSONObject left, JSONObject right) {
                 return Long.compare(right.optLong("updatedAt", 0), left.optLong("updatedAt", 0));
@@ -215,7 +235,7 @@ public final class WatchHistory {
         return text.length() > maxLength ? text.substring(0, maxLength) : text;
     }
 
-    private static String requireId(String value, boolean sourceKey) {
+    static String requireId(String value, boolean sourceKey) {
         String id = value == null ? "" : value.trim();
         if (!(sourceKey ? SOURCE_ID : VIDEO_ID).matcher(id).matches()) {
             throw new IllegalArgumentException("影片标识无效，请重新选择内容。");

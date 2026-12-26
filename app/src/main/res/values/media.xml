@@ -32,8 +32,8 @@
     <string name="media_cancel">Cancel</string>
     <string name="media_confirm_clear_favorites">Clear favorites?</string>
     <string name="media_confirm_clear_history">Clear watch history?</string>
-    <string name="media_clear_favorites_effect">Remove all favorites for this server. Recently watched titles and their saved positions will stay.</string>
-    <string name="media_clear_history_effect">Remove all watch history and saved positions for this server. Favorites and recent searches will stay.</string>
+    <string name="media_clear_favorites_effect">Remove all favorites in this library. Recently watched titles and their saved positions will stay.</string>
+    <string name="media_clear_history_effect">Remove all watch history and saved positions in this library. Favorites and recent searches will stay.</string>
     <string name="media_clear">Clear</string>
     <string name="media_delete_failed">Could not delete. Try again.</string>
     <string name="media_no_episodes">No episodes available. Try another source.</string>
@@ -59,10 +59,9 @@
     <string name="media_done">Done</string>
 
     <string name="media_connection">Connection</string>
-    <string name="media_connection_hint">Choose Sign in to change the server address or manage passwords. Saved passwords are filled in automatically.</string>
     <string name="media_sign_in">Sign in</string>
     <string name="media_about">About</string>
-    <string name="media_about_body">An independent TV client for your LibreTV server.\n\nPlayer powered by AndroidX Media3 1.8.1 (Apache 2.0).\n\nPress Left or Right to seek, OK to pause or play, and Up or Menu to choose an episode or switch playback routes.\n\nNo content or accounts included. Compatibility depends on your TV and the video format.</string>
+    <string name="media_about_body">Search on your TV directly or connect to your own LibreTV server.\n\nPlayer powered by AndroidX Media3 1.8.1 (Apache 2.0).\n\nPress Left or Right to seek, OK to pause or play, and Up or Menu to choose an episode or switch playback routes.\n\nNo content or accounts included. Compatibility depends on your TV and the video format.</string>
     <string name="media_ok">OK</string>
 
     <string name="media_source_missing">Original source unavailable</string>
