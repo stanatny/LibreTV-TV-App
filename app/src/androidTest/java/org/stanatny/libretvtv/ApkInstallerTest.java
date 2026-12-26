@@ -10,6 +10,7 @@ import android.net.Uri;
 import android.os.Build;
 import android.os.ParcelFileDescriptor;
 import androidx.test.ext.junit.runners.AndroidJUnit4;
+import androidx.test.filters.SdkSuppress;
 import androidx.test.platform.app.InstrumentationRegistry;
 
 import java.io.File;
@@ -52,17 +53,60 @@ public final class ApkInstallerTest {
         }
     }
 
-    @Test public void validatesArchivedIdentityVersionAndMinimumSdk() throws Exception {
-        PackageManager pm = context.getPackageManager();
+    private PackageInfo installedPackage() throws PackageManager.NameNotFoundException {
         int flags = Build.VERSION.SDK_INT >= 28
                 ? PackageManager.GET_SIGNING_CERTIFICATES : PackageManager.GET_SIGNATURES;
-        PackageInfo installed = pm.getPackageInfo(context.getPackageName(), flags);
-        PackageInfo newer = pm.getPackageArchiveInfo(context.getApplicationInfo().sourceDir, flags);
+        return context.getPackageManager().getPackageInfo(context.getPackageName(), flags);
+    }
+
+    private PackageInfo newerArchive(PackageInfo installed) {
+        PackageInfo newer = context.getPackageManager().getPackageArchiveInfo(
+                context.getApplicationInfo().sourceDir, ApkInstaller.archiveSigningFlags(Build.VERSION.SDK_INT));
         assertNotNull(newer);
-        int code = installed.versionCode + 1;
         // The detached archive descriptor simulates metadata only, never an OS installation.
-        newer.versionCode = code;
+        newer.versionCode = installed.versionCode + 1;
         newer.versionName = "1.2.0-alpha.1";
+        return newer;
+    }
+
+    @Test @SdkSuppress(minSdkVersion = 28)
+    public void rejectsMatchingLegacySignaturesWithoutArchiveSigningInfo() throws Exception {
+        PackageInfo installed = installedPackage();
+        PackageInfo newer = newerArchive(installed);
+        assertNotNull(installed.signingInfo);
+        assertNotNull(newer.signingInfo);
+        // GET_SIGNATURES triggers certificate collection on Android 9/10. It cannot replace current signers.
+        Signature[] original = installed.signatures;
+        try {
+            installed.signatures = installed.signingInfo.getApkContentsSigners();
+            newer.signatures = newer.signingInfo.getApkContentsSigners();
+            assertTrue(ApkInstaller.sameSigners(installed.signatures, newer.signatures));
+            ApkInstaller.requireUpdate(installed, newer, newer.versionName, newer.versionCode);
+            newer.signingInfo = null;
+            ApkInstaller.VerificationFailure failure = assertThrows(ApkInstaller.VerificationFailure.class,
+                    () -> ApkInstaller.requireUpdate(installed, newer, newer.versionName, newer.versionCode));
+            assertEquals(R.string.update_signers_missing, failure.explanation);
+        } finally {
+            installed.signatures = original;
+        }
+    }
+
+    @Test public void distinguishesUnreadableArchiveFromIdentityMismatch() throws Exception {
+        PackageInfo installed = installedPackage();
+        PackageInfo newer = newerArchive(installed);
+        long code = newer.versionCode;
+        assertEquals(R.string.update_archive_error,
+                assertThrows(ApkInstaller.VerificationFailure.class, () ->
+                        ApkInstaller.requireUpdate(installed, null, newer.versionName, code)).explanation);
+        assertEquals(R.string.update_identity_error,
+                assertThrows(ApkInstaller.VerificationFailure.class, () ->
+                        ApkInstaller.requireUpdate(installed, newer, newer.versionName, code + 1)).explanation);
+    }
+
+    @Test public void validatesArchivedIdentityVersionAndMinimumSdk() throws Exception {
+        PackageInfo installed = installedPackage();
+        PackageInfo newer = newerArchive(installed);
+        int code = installed.versionCode + 1;
         ApkInstaller.requireUpdate(installed, newer, newer.versionName, code);
         assertThrows(IOException.class, () ->
                 ApkInstaller.requireUpdate(installed, newer, newer.versionName, code + 1));

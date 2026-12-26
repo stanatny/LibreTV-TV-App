@@ -18,6 +18,12 @@
 | 1.3.0-alpha.2 | 1.3.0-alpha.10 | 等待正式版 | 1.3.0-alpha.10 |
 | 1.3.0-alpha.2 | 1.3.0-alpha.10、1.3.0 | 1.3.0 | 1.3.0 |
 
+### 电视提示安装包校验失败
+
+部分 Android 9、10 电视在旧版中无法读取新 APK 的签名。请先用 U 盘手动覆盖安装 0.2.0-alpha.5 或更新的同签名 APK，保留原应用和数据。更换下载源无法修复旧版的读取逻辑。
+
+新版提示 U01 时重新下载，U02 时检查可用空间。U03 表示系统无法解析安装包，U04 表示包名、版本或系统要求不符，U05 表示没有获取到签名。反馈时请附错误码和显示的 API 级别。U06 表示签名不一致，请停止安装并核对来源。
+
 ## On the TV
 
 Versions through 0.1.4 require manual installation. Versions 0.1.5 through 0.2.0-alpha.2 support GitHub only. If an older build cannot update online, install 0.2.0-alpha.3 or later with the same signing certificate via USB. Keep the existing app installed to preserve local data. Debug builds do not receive updates.
@@ -27,6 +33,12 @@ Versions through 0.1.4 require manual installation. Versions 0.1.5 through 0.2.0
 3. Review the version and source, then choose **Download and install**. If the mirror is behind a known update, try again later. Verification failures stop the update. Confirm installation in the TV system dialog. You may first need to allow installations from this app.
 
 The default channel is stable. Choose **Include Alpha releases** to receive the newest eligible version across both channels. Even an installed Alpha does not opt you in. Turning this off preserves the installed version until a newer stable build is available. For example, 1.3.0-alpha.2 can move to 1.3.0-alpha.10 with Alpha enabled, or to 1.3.0 on either channel.
+
+### APK verification errors
+
+Some Android 9 and 10 builds require an extra flag to collect APK signatures. If an older updater blocks the fix, install a matching signed APK (0.2.0-alpha.5 or later) over the current app via USB. Keep the installed app and its data.
+
+Retry the download for U01 or check storage for U02. U03 means the system could not parse the APK, U04 indicates a package, version or system mismatch and U05 indicates missing signer information. Report the error code and displayed API level. For U06, the signing certificates differ. Stop and check the source.
 
 ## 维护者打包 · Prepare release files
 

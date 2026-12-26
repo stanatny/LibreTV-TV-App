@@ -1,5 +1,13 @@
 # 更新记录 · Changelog
 
+## 0.2.0-alpha.5
+
+Android `versionCode 11`
+
+修复部分 Android 9、10 电视读取 APK 签名失败的问题。保留文件摘要、应用身份、版本和当前签名检查。更新失败时能区分文件、存储、系统解析和证书问题。受影响的旧版请先用同签名 APK 手动覆盖安装一次。
+
+Fixes APK certificate collection on affected Android 9 and 10 devices. The updater still verifies the signed hash, package, version and current signers. Error codes distinguish file, storage, parser and certificate failures. Install over the existing app manually once if an older updater blocks the fix.
+
 ## 0.2.0-alpha.4
 
 Android `versionCode 10`

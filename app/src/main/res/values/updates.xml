@@ -23,7 +23,12 @@
     <string name="update_rate">Request limit reached. Try again after %1$s.</string>
     <string name="update_download">Downloading %1$d%%</string>
     <string name="update_verifying">Verifying APK and signing certificate…</string>
-    <string name="update_bad_apk">APK verification failed. The installed app has not changed.</string>
+    <string name="update_bad_apk">APK file verification failed. Download again. (U01)</string>
+    <string name="update_storage_error">Could not save the APK. Check free space and retry. (U02)</string>
+    <string name="update_archive_error">Android could not read the APK. Installation stopped. (U03 · API %1$d)</string>
+    <string name="update_identity_error">Package, version or system requirements do not match. Installation stopped. (U04)</string>
+    <string name="update_signers_missing">Android did not return the signing certificates. Installation stopped. (U05 · API %1$d)</string>
+    <string name="update_signers_mismatch">The signing certificates differ from the installed app. Installation stopped. (U06)</string>
     <string name="update_download_failed">Download failed. Check the connection and free space, then retry.</string>
     <string name="update_permission">Allow this app to install updates in TV settings, then return here.</string>
     <string name="update_permission_failed">Installation not allowed. Retry or install a matching signed APK via USB.</string>

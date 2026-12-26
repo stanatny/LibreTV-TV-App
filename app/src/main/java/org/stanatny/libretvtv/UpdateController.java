@@ -185,7 +185,9 @@ final class UpdateController {
                         host.getResources().getConfiguration().locale).format(new Date(prefs.getLong(fromMirror ? MIRROR_LIMIT : LIMIT, 0)));
                 extra = host.getString(message, time);
             } else if (message == R.string.update_download) extra = host.getString(message, percent);
-            else extra = host.getString(message);
+            else if (message == R.string.update_archive_error || message == R.string.update_signers_missing) {
+                extra = host.getString(message, Build.VERSION.SDK_INT);
+            } else extra = host.getString(message);
             title = title.isEmpty() ? extra : title + "\n" + extra;
         }
         status.setText(host.getString(R.string.update_source, fromMirror ? "Gitee" : "GitHub", title));
@@ -343,13 +345,15 @@ final class UpdateController {
         render();
         task = IO.submit(() -> {
             File temp = null;
-            boolean verifying = false;
+            int failure = R.string.update_storage_error;
+            boolean moved = false;
             try {
                 File folder = target.getParentFile();
                 if (folder == null || (!folder.isDirectory() && !folder.mkdirs())
                         || folder.getUsableSpace() < item.apk.size * 2) throw new IOException();
                 temp = File.createTempFile("download-", ".part", folder);
                 File destination = temp;
+                failure = R.string.update_download_failed;
                 route.request(gitee -> {
                     ReleaseCatalog.Release src = gitee && !item.gitee ? item.asGitee() : item;
                     final int[] last = {-1};
@@ -361,11 +365,15 @@ final class UpdateController {
                     });
                     return null;
                 });
-                verifying = true;
+                failure = R.string.update_bad_apk;
                 post(id, () -> { message = R.string.update_verifying; render(); });
                 proof.verify(temp);
+                failure = R.string.update_blocked;
                 if (id != generation || !eligible(item, proof)) throw new IOException();
+                failure = R.string.update_storage_error;
                 if (!temp.renameTo(target)) throw new IOException();
+                moved = true;
+                failure = R.string.update_archive_error;
                 ApkInstaller.verify(host, target, item.version, proof.versionCode);
                 post(id, () -> {
                     downloading = false;
@@ -375,8 +383,9 @@ final class UpdateController {
                     if (foreground && dialog != null) continueInstall();
                 });
             } catch (IOException | RuntimeException error) {
-                if (verifying) target.delete();
-                int reason = verifying ? R.string.update_bad_apk : R.string.update_download_failed;
+                if (moved) target.delete();
+                int reason = error instanceof ApkInstaller.VerificationFailure
+                        ? ((ApkInstaller.VerificationFailure) error).explanation : failure;
                 post(id, () -> {
                     downloading = false;
                     message = error instanceof ReleaseNetwork.RateLimited ? R.string.update_rate : reason;
@@ -425,12 +434,14 @@ final class UpdateController {
                     render();
                 });
             } catch (IOException | RuntimeException error) {
-                boolean valid = validated;
+                boolean valid = validated && !(error instanceof ApkInstaller.VerificationFailure);
+                int reason = error instanceof ApkInstaller.VerificationFailure
+                        ? ((ApkInstaller.VerificationFailure) error).explanation : R.string.update_bad_apk;
                 if (!valid) target.delete();
                 post(id, () -> {
                     installing = false;
                     verified = valid;
-                    message = valid ? R.string.update_installer_failed : R.string.update_bad_apk;
+                    message = valid ? R.string.update_installer_failed : reason;
                     render();
                 });
             }

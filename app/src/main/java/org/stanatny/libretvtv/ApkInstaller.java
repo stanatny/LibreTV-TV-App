@@ -37,9 +37,26 @@ import java.util.concurrent.TimeoutException;
 public final class ApkInstaller {
     private ApkInstaller() {}
 
+    static final class VerificationFailure extends IOException {
+        final int explanation;
+
+        VerificationFailure(int explanation) {
+            super("APK verification failed");
+            this.explanation = explanation;
+        }
+    }
+
     private static int signingFlags() {
         return Build.VERSION.SDK_INT >= 28
                 ? PackageManager.GET_SIGNING_CERTIFICATES : PackageManager.GET_SIGNATURES;
+    }
+
+    static int archiveSigningFlags(int sdk) {
+        // Android 9 and 10 only collect archive certificates when GET_SIGNATURES is set.
+        // Request both to handle TV firmware with this parser. On API 28+ we still
+        // compare only SigningInfo.getApkContentsSigners(), never a past certificate.
+        return sdk >= 28 ? PackageManager.GET_SIGNING_CERTIFICATES | PackageManager.GET_SIGNATURES
+                : PackageManager.GET_SIGNATURES;
     }
 
     private static long versionCode(PackageInfo info) {
@@ -63,27 +80,40 @@ public final class ApkInstaller {
     /** Run off the UI thread, after verifying the signed manifest and download digest. */
     static void verify(Context context, File apk, String expectedVersion, long expectedCode) throws IOException {
         if (apk == null || !apk.isFile() || apk.length() == 0 || expectedVersion == null
-                || expectedVersion.isEmpty() || expectedCode <= 0) throw new IOException("Invalid APK");
+                || expectedVersion.isEmpty() || expectedCode <= 0) {
+            throw new VerificationFailure(R.string.update_archive_error);
+        }
         try {
             PackageManager pm = context.getPackageManager();
             PackageInfo current = pm.getPackageInfo(context.getPackageName(), signingFlags());
-            PackageInfo candidate = pm.getPackageArchiveInfo(apk.getAbsolutePath(), signingFlags());
+            PackageInfo candidate = pm.getPackageArchiveInfo(apk.getAbsolutePath(),
+                    archiveSigningFlags(Build.VERSION.SDK_INT));
             requireUpdate(current, candidate, expectedVersion, expectedCode);
         } catch (PackageManager.NameNotFoundException | RuntimeException failure) {
-            throw new IOException("Cannot verify update", failure);
+            throw new VerificationFailure(R.string.update_archive_error);
         }
     }
 
     static void requireUpdate(PackageInfo current, PackageInfo candidate,
                               String expectedVersion, long expectedCode) throws IOException {
-        if (candidate == null || candidate.applicationInfo == null
-                || !current.packageName.equals(candidate.packageName)
+        if (current == null || current.packageName == null || candidate == null
+                || candidate.applicationInfo == null) {
+            throw new VerificationFailure(R.string.update_archive_error);
+        }
+        if (!current.packageName.equals(candidate.packageName)
                 || !expectedVersion.equals(candidate.versionName)
                 || versionCode(candidate) != expectedCode || expectedCode <= versionCode(current)
                 || (candidate.splitNames != null && candidate.splitNames.length != 0)
-                || (Build.VERSION.SDK_INT >= 24 && candidate.applicationInfo.minSdkVersion > Build.VERSION.SDK_INT)
-                || !sameSigners(signers(current), signers(candidate))) {
-            throw new IOException("Unexpected update identity or version");
+                || (Build.VERSION.SDK_INT >= 24 && candidate.applicationInfo.minSdkVersion > Build.VERSION.SDK_INT)) {
+            throw new VerificationFailure(R.string.update_identity_error);
+        }
+        Signature[] installed = signers(current);
+        Signature[] incoming = signers(candidate);
+        if (installed == null || installed.length == 0 || incoming == null || incoming.length == 0) {
+            throw new VerificationFailure(R.string.update_signers_missing);
+        }
+        if (!sameSigners(installed, incoming)) {
+            throw new VerificationFailure(R.string.update_signers_mismatch);
         }
     }
 

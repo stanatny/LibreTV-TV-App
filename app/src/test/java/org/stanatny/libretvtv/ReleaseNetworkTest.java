@@ -8,10 +8,13 @@ import org.junit.rules.TemporaryFolder;
 
 import java.io.ByteArrayInputStream;
 import java.io.File;
+import java.io.FilterInputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.InterruptedIOException;
 import java.net.HttpURLConnection;
+import java.net.SocketException;
+import java.net.SocketTimeoutException;
 import java.net.URL;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -36,7 +39,7 @@ public final class ReleaseNetworkTest {
             + "releases?per_page=100&page=";
 
     /** All connections are in memory. No test URL is ever sent over a network. */
-    private static final class Reply extends HttpURLConnection {
+    private static class Reply extends HttpURLConnection {
         final Map<String, String> headers = new TreeMap<>(String.CASE_INSENSITIVE_ORDER);
         final byte[] bytes;
         boolean closed;
@@ -176,6 +179,52 @@ public final class ReleaseNetworkTest {
             assertFalse(file.exists());
         } finally {
             Thread.interrupted();
+        }
+    }
+
+    @Test public void mirrorRestartsAtByteZeroAfterGitHubStopsAtOneQuarter() throws Exception {
+        JSONObject entry = ReleaseCatalogTest.release("0.2.0-alpha.4");
+        entry.getJSONArray("assets").getJSONObject(0).put("size", 4);
+        ReleaseCatalog.Release item = ReleaseCatalog.select(
+                ReleaseCatalog.parse(new JSONArray().put(entry)), "0.2.0-alpha.3", true);
+
+        // Different first bytes expose a stale prefix even if the final size looks right.
+        for (IOException failure : new IOException[]{null, new SocketTimeoutException(),
+                new SocketException("Connection reset")}) {
+            Reply primary = new Reply(200, "!") {
+                @Override public InputStream getInputStream() {
+                    return new FilterInputStream(super.getInputStream()) {
+                        @Override public int read(byte[] bytes, int offset, int length) throws IOException {
+                            int n = super.read(bytes, offset, length);
+                            if (n < 0 && failure != null) throw failure;
+                            return n;
+                        }
+                    };
+                }
+            }.header("Content-Length", "4");
+            Requests requests = new Requests(primary, new Reply(200, "abcd"));
+            File destination = temporary.newFile();
+            long[] received = new long[2];
+            UpdateRoute route = new UpdateRoute(false, 0, new UpdateRoute.Observer() {
+                @Override public boolean cancelled() { return false; }
+                @Override public void limited(boolean gitee, long retryAt) { throw new AssertionError(); }
+                @Override public void switchedToMirror() {
+                    assertEquals(1, received[0]);
+                    assertTrue(primary.closed);
+                    assertFalse(destination.exists());
+                }
+            });
+            route.request(gitee -> {
+                ReleaseCatalog.Release src = gitee ? item.asGitee() : item;
+                ReleaseNetwork.download(src.apk, destination, (bytes, total) -> {
+                    assertEquals(4, total);
+                    received[gitee ? 1 : 0] = bytes;
+                }, requests);
+                return null;
+            });
+            assertEquals(Arrays.asList(item.apk.url, item.asGitee().apk.url), requests.urls);
+            assertEquals(4, received[1]);
+            assertArrayEquals("abcd".getBytes(StandardCharsets.UTF_8), Files.readAllBytes(destination.toPath()));
         }
     }
 
