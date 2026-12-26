@@ -9,6 +9,8 @@
 
 Search and play directly on Android TV or connect to your own [LibreTV](https://github.com/LibreSpark/LibreTV) server. Search for a title and hold OK to save it. Next time, open **Favorites** to pick up where you left off.
 
+**Stable 0.2.0** · [Download APK from GitHub](https://github.com/stanatny/LibreTV-TV-App/releases/download/v0.2.0/LibreTV-TV-0.2.0.apk) · [Gitee mirror](https://gitee.com/stanatbj/libretv-tv-app/releases/download/v0.2.0/LibreTV-TV-0.2.0.apk) · [Release notes](CHANGELOG.md#020)
+
 | Home and language switch | Episodes and resume | Player controls |
 | :---: | :---: | :---: |
 | [![Language switch in the upper right](docs/screenshots/home-en.png)](docs/screenshots/home-en.png) | [![Episode picker and saved position](docs/screenshots/episodes-en.png)](docs/screenshots/episodes-en.png) | [![Playback controls](docs/screenshots/player-en.png)](docs/screenshots/player-en.png) |
@@ -29,7 +31,7 @@ Switching languages keeps your signed-in session, recent searches, favorites and
 
 ## Getting started
 
-Use a TV or box running Android 5.0 (API 21) or newer. [Build the APK](docs/BUILD.md) and install it via USB or ADB. Google Play services are optional.
+Use a TV or box running Android 5.0 (API 21) or newer. Download the stable APK above or [build your own](docs/BUILD.md), then install it via USB or ADB. Google Play services are optional.
 
 **TV direct** is the default. Builds with presets show enabled sources on Home. Search for a title to see results as each source responds. You can use direct mode without signing in or running a server. A standard source build has no presets.
 
@@ -41,11 +43,13 @@ On a shared TV, consider unchecking **Remember password**. It is on by default. 
 
 ## Update the app
 
-Starting with **0.2.0-alpha.3**, the app checks [GitHub](https://github.com/stanatny/LibreTV-TV-App/releases) first and tries [Gitee](https://gitee.com/stanatbj/libretv-tv-app/releases) if a request fails or hits a rate limit. If an older build cannot reach GitHub, install a newer APK with the same signer via USB. Keep the existing app installed to preserve local data.
+Starting with **0.2.0-alpha.3**, the app checks [GitHub](https://github.com/stanatny/LibreTV-TV-App/releases) first and tries [Gitee](https://gitee.com/stanatbj/libretv-tv-app/releases) if a request fails or hits a rate limit. After installing, reopen **Updates** and check **Current version** at the top.
 
 Open **Updates** from sign-in or Home. On compact screens, open **More** first. The status line shows the current source. Select **Try Gitee once** to check the mirror directly. The next regular check still prefers GitHub.
 
 The app checks for stable releases at startup and waits 24 hours after each successful check before checking automatically again. Choose **Include Alpha releases** for early access. Turning it off keeps your installed version until a newer stable build is available. Choose **Download and install** and confirm on your TV. [Read the update guide](docs/UPDATES.md#on-the-tv)
+
+**Upgrading from Alpha** is possible on either channel. On some Android 9 and 10 TVs, Alpha.3 and Alpha.4 may incorrectly report an APK verification failure. If this happens, copy the stable 0.2.0 APK to a USB drive, open it on your TV and confirm the update. Do not uninstall the old app or you will lose your favorites and progress.
 
 ## Favorites and resume
 

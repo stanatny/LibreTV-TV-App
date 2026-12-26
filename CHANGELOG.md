@@ -1,5 +1,17 @@
 # 更新记录 · Changelog
 
+## 0.2.0
+
+Android `versionCode 13` · 正式版 · Stable
+
+- 默认使用电视直连，可添加片源或连接自建 LibreTV。横屏布局适配不同尺寸，支持遥控器和触控。
+- 更新优先使用 GitHub，网络故障或限流时尝试 Gitee。修复部分 Android 9、10 设备读取 APK 签名失败的问题。
+- 两个通道都可从 0.2.0 Alpha 升到本版。若旧版误报校验失败，请用 U 盘覆盖安装同签名的正式版，保留本机记录。[升级说明](docs/UPDATES.md#电视端)
+
+TV direct is the default. Add sources or connect to your own LibreTV server. Landscape layouts support remote and touch controls across screen sizes. Updates try GitHub first and fall back to Gitee on network errors or rate limits. This release fixes APK signature detection on affected Android 9 and 10 devices.
+
+Both channels accept upgrades from 0.2.0 Alpha. If the old updater incorrectly reports a verification failure, install the stable APK with the same signer over the existing app via USB to keep local data. [Upgrade guide](docs/UPDATES.md#on-the-tv)
+
 ## 0.2.0-alpha.6
 
 Android `versionCode 12`

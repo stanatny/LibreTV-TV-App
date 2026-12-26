@@ -9,6 +9,8 @@ A bilingual Android TV client with direct Apple CMS search and optional self-hos
 
 客厅版优先由 Android TV 直接搜索和播放，也能连接自建 [LibreTV](https://github.com/LibreSpark/LibreTV)。支持简体中文和英文。用遥控器搜到想追的剧，长按确认键收藏。下次从「我的收藏」打开就能接着看，无需手机投屏。
 
+**0.2.0 正式版** · [从 GitHub 下载 APK](https://github.com/stanatny/LibreTV-TV-App/releases/download/v0.2.0/LibreTV-TV-0.2.0.apk) · [从 Gitee 下载同一安装包](https://gitee.com/stanatbj/libretv-tv-app/releases/download/v0.2.0/LibreTV-TV-0.2.0.apk) · [更新记录](CHANGELOG.md#020)
+
 | 首页与语言切换 | 选集与续播 | 播放控制 |
 | :---: | :---: | :---: |
 | [![首页右上角的语言切换入口](docs/screenshots/home.png)](docs/screenshots/home.png) | [![选集与上次进度](docs/screenshots/episodes.png)](docs/screenshots/episodes.png) | [![遥控器播放控制](docs/screenshots/player.png)](docs/screenshots/player.png) |
@@ -29,7 +31,7 @@ A bilingual Android TV client with direct Apple CMS search and optional self-hos
 
 ## 开始使用
 
-需要 Android 5.0（API 21）或更高版本的电视或盒子。按[构建与安装指南](docs/BUILD.md)生成 APK，通过 U 盘或 ADB 安装。无需 Google Play 服务。
+需要 Android 5.0（API 21）或更高版本的电视或盒子。下载上方正式版 APK，或按[构建指南](docs/BUILD.md)自行打包，通过 U 盘或 ADB 安装。无需 Google Play 服务。
 
 **电视直连**默认打开。带预设的安装包会在首页列出已启用的片源，输入片名即可搜索。源码默认不含预设，首次使用时可添加自己的接口。电视直接请求启用的来源，先显示最早返回的结果。直连不需要 LibreTV 服务器或登录。
 
@@ -41,11 +43,13 @@ A bilingual Android TV client with direct Apple CMS search and optional self-hos
 
 ## 更新应用
 
-从 **0.2.0-alpha.3** 起，应用优先从 [GitHub](https://github.com/stanatny/LibreTV-TV-App/releases) 检查和下载更新。请求失败或受限时会尝试 [Gitee](https://gitee.com/stanatbj/libretv-tv-app/releases)。旧版无法访问 GitHub 时，可用 U 盘覆盖安装同签名的新版 APK。保留原应用即可保留本机记录。
+从 **0.2.0-alpha.3** 起，应用优先从 [GitHub](https://github.com/stanatny/LibreTV-TV-App/releases) 检查和下载更新。请求失败或受限时会尝试 [Gitee](https://gitee.com/stanatbj/libretv-tv-app/releases)。安装后重新打开「更新」，查看顶部的「当前版本」确认升级结果。
 
 在登录页或首页打开「更新」，小屏先打开「更多」。状态行显示当前来源。选「本次尝试 Gitee」可以单独检查备用源，下次常规检查仍优先使用 GitHub。
 
 默认在启动时检查正式版，检查成功后间隔 24 小时再自动检查。想试用新功能，可勾选「接收 Alpha 测试版」。取消勾选不会降级。发现新版本后，选择「下载并安装」，再在电视系统中确认。[查看更新说明](docs/UPDATES.md)
+
+**从 Alpha 升级**时，两个通道都能收到 0.2.0 正式版。部分 Android 9、10 电视上的 Alpha.3 或 Alpha.4 可能误报「安装包校验失败」。遇到这种情况，请用 U 盘直接覆盖安装上方的 0.2.0 正式版。请勿卸载旧版，以保留收藏和观看进度。
 
 ## 收藏与追剧
 
