@@ -83,6 +83,7 @@ Guava v33.3.1:
 Kotlin v1.8.0:
   https://raw.githubusercontent.com/JetBrains/kotlin/v1.8.0/license/LICENSE.txt
 
-This client connects to a separately deployed LibreTV server. It does not embed
-the LibreTV web server, web interface, third-party media, or third-party sources.
+This independent client can connect directly to search services or to a
+separately deployed LibreTV server. Some builds include preset API addresses.
+The LibreTV server, its web interface and third-party media are not bundled.
 LibreTV project: https://github.com/LibreSpark/LibreTV

@@ -1,0 +1,11 @@
+<resources>
+    <string name="home_more">更多</string>
+    <string name="media_details">详情</string>
+    <string name="media_menu">菜单</string>
+    <string name="media_toggle_controls">显示或隐藏播放控件</string>
+    <string name="media_seek">调整播放进度</string>
+    <string name="short_results">%1$d 条结果 · 选择查看剧集 · 长按收藏</string>
+    <string name="short_back">返回</string>
+    <string name="short_recent">最近</string>
+    <string name="short_library_controls">长按确认键管理 · 按返回键返回</string>
+</resources>

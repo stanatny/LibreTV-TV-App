@@ -15,6 +15,12 @@ Search and play directly on Android TV or connect to your own [LibreTV](https://
 
 Screenshots show [version 0.1.4](CHANGELOG.md#014) on the Android TV emulator with fictional titles and a locally generated silent video.
 
+## Landscape screens and touch
+
+The app stays in landscape. Available space and font size determine the layout. On compact screens, open **More** for Playback, Connection, Updates and language. Short screens put recent searches next to the search field. Results and episodes adapt their column count to the window. Open **Details** to read the full synopsis.
+
+Tap the video to show or hide controls, select **Menu** to choose episodes, or drag the timeline for seekable videos. The player preserves the video aspect ratio, so wide screens may show side bars. In vehicles, use passenger displays that accept Android APKs. Do not watch or operate while driving.
+
 ## Choose the app language
 
 Open **中文 / EN** at the top right of the sign-in or home screen. Select **System default**, **简体中文** or **English**. By default, the app uses Simplified Chinese on TVs set to Chinese and English on other TVs. Your choice takes effect immediately and survives a restart.

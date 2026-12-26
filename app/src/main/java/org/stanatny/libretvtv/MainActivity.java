@@ -68,6 +68,8 @@ public final class MainActivity extends Activity {
     private static final ExecutorService HISTORY_IO = Executors.newSingleThreadExecutor();
     private SharedPreferences preferences;
     private Resources interfaceResources;
+    private ScreenLayout layout;
+    private Button compactHistory;
     private Button languageButton;
     private UpdateController updates;
     private CredentialStore credentials;
@@ -123,6 +125,7 @@ public final class MainActivity extends Activity {
 
     @Override public void onCreate(Bundle saved) {
         super.onCreate(saved);
+        layout = screenLayout();
         preferences = getSharedPreferences("settings", MODE_PRIVATE);
         interfaceResources = AppLanguage.resources(getBaseContext(), languagePreference());
         credentials = new CredentialStore(getApplicationContext());
@@ -195,6 +198,46 @@ public final class MainActivity extends Activity {
             | View.SYSTEM_UI_FLAG_LAYOUT_STABLE);
     }
 
+    private ScreenLayout screenLayout() {
+        android.content.res.Configuration config = getBaseContext().getResources().getConfiguration();
+        return new ScreenLayout(config.screenWidthDp, config.screenHeightDp, config.fontScale);
+    }
+
+    private boolean compact() { return layout.compact; }
+    private boolean shortScreen() { return layout.shortScreen; }
+    private int contentWidthDp() { return layout.contentWidth; }
+    private int episodeColumns() { return layout.episodes; }
+
+    @Override public void onConfigurationChanged(android.content.res.Configuration config) {
+        super.onConfigurationChanged(config);
+        ScreenLayout old = layout;
+        layout = screenLayout();
+        interfaceResources = AppLanguage.resources(getBaseContext(), languagePreference());
+        if (old.width == layout.width && old.height == layout.height && old.scale == layout.scale) return;
+        if (state == HOME) {
+            if (queryInput != null) query = queryInput.getText().toString();
+            boolean searching = searchButton != null && !searchButton.isEnabled();
+            if (resultGrid != null && resultGrid.getSelectedItemPosition() >= 0) {
+                resultPosition = resultGrid.getSelectedItemPosition();
+            }
+            drawHome(HOME);
+            if (searching && searchButton != null) {
+                searchButton.setEnabled(false);
+                setStatus(getString(R.string.search_busy));
+            }
+        } else if (state == DETAIL) showDetail();
+        else if (state == WATCH_HISTORY || state == FAVORITES) showLibrary(state);
+        else if (state == LOGIN && loginAttempt == null && !automaticLoginPending) showLogin(null, false, true);
+        else if (state == PLAYING && playbackHud != null && playbackHud.getParent() instanceof FrameLayout) {
+            FrameLayout root = (FrameLayout) playbackHud.getParent();
+            int visibility = playbackHud.getVisibility();
+            root.removeView(playbackHud);
+            attachPlaybackHud(root);
+            playbackHud.setVisibility(visibility);
+            updatePlaybackControls();
+        }
+    }
+
     private int dp(float value) { return Math.round(getResources().getDisplayMetrics().density * value); }
 
     private GradientDrawable shape(int color, int strokeColor, int strokeWidth) {
@@ -219,17 +262,21 @@ public final class MainActivity extends Activity {
         view.setText(value);
         view.setTextSize(size);
         view.setTextColor(color);
-        view.setPadding(0, dp(3), 0, dp(3));
+        int pad = dp(shortScreen() ? 1 : 3);
+        view.setPadding(0, pad, 0, pad);
         return view;
     }
 
     private Button button(String label, View.OnClickListener click) {
         Button view = new Button(this);
         view.setText(label);
-        view.setTextSize(17);
+        view.setTextSize(compact() ? 15 : 17);
+        view.setMinWidth(dp(48));
+        view.setMinimumWidth(dp(48));
         view.setTextColor(Color.WHITE);
         view.setAllCaps(false);
-        view.setPadding(dp(18), dp(8), dp(18), dp(8));
+        int inset = dp(compact() ? 10 : 18);
+        view.setPadding(inset, dp(5), inset, dp(5));
         view.setMinHeight(dp(48));
         view.setBackground(focusBackground());
         view.setOnClickListener(click);
@@ -239,12 +286,12 @@ public final class MainActivity extends Activity {
     private EditText input(String hint, int type) {
         EditText view = new EditText(this);
         view.setHint(hint);
-        view.setTextSize(19);
+        view.setTextSize(compact() ? 16 : 19);
         view.setTextColor(Color.WHITE);
         view.setHintTextColor(MUTED);
         view.setSingleLine(true);
         view.setInputType(type);
-        view.setPadding(dp(16), dp(11), dp(16), dp(11));
+        view.setPadding(dp(12), dp(4), dp(12), dp(4));
         view.setBackground(focusBackground());
         view.setSelectAllOnFocus(false);
         return view;
@@ -269,14 +316,17 @@ public final class MainActivity extends Activity {
 
     private LinearLayout.LayoutParams spaced(int width, int height) {
         LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(width < 0 ? width : dp(width), height < 0 ? height : dp(height));
-        params.setMargins(0, dp(7), 0, dp(7));
+        int gap = dp(shortScreen() ? 3 : 7);
+        params.setMargins(0, gap, 0, gap);
         return params;
     }
 
     private void basePage() {
         page = vertical();
         page.setBackgroundColor(BG);
-        page.setPadding(dp(42), dp(24), dp(42), dp(20));
+        int edge = dp(layout.gutter);
+        page.setPadding(edge, dp(shortScreen() ? 6 : compact() ? 12 : 24),
+                edge, dp(shortScreen() ? 6 : compact() ? 10 : 20));
         setContentView(page);
         immersive();
     }
@@ -307,7 +357,9 @@ public final class MainActivity extends Activity {
         episodes = new JSONArray();
         movies.clear();
         basePage();
-        TextView title = text(getString(R.string.home_title), 32, Color.WHITE);
+        TextView title = text(getString(compact() ? R.string.short_brand : R.string.home_title),
+                compact() ? 20 : 32, Color.WHITE);
+        singleLine(title);
         title.setTypeface(null, Typeface.BOLD);
         LinearLayout header = row();
         header.addView(title, new LinearLayout.LayoutParams(0, -2, 1));
@@ -356,16 +408,19 @@ public final class MainActivity extends Activity {
         rememberPassword.setText(getString(R.string.login_remember_on_device));
         rememberPassword.setContentDescription(getString(R.string.login_remember));
         rememberPassword.setChecked(preferences.getBoolean(REMEMBER_CHOICE, true));
-        rememberPassword.setTextSize(17);
+        rememberPassword.setTextSize(compact() ? 15 : 17);
         rememberPassword.setTextColor(Color.WHITE);
         rememberPassword.setButtonTintList(android.content.res.ColorStateList.valueOf(ACCENT));
         rememberPassword.setBackground(focusBackground());
         rememberPassword.setPadding(dp(12), dp(6), dp(12), dp(6));
         rememberPassword.setMinHeight(dp(48));
-        rememberRow.addView(rememberPassword, new LinearLayout.LayoutParams(0, dp(48), 1));
+        boolean stack = contentWidthDp() < 535 * layout.scale;
+        if (stack) rememberRow.setOrientation(LinearLayout.VERTICAL);
+        rememberRow.addView(rememberPassword, stack ? full(-2) : new LinearLayout.LayoutParams(0, -2, 1));
         clearPasswordsButton = button(getString(R.string.login_clear_passwords), v -> confirmClearPasswords());
-        LinearLayout.LayoutParams clearParams = new LinearLayout.LayoutParams(-2, dp(48));
-        clearParams.leftMargin = dp(12);
+        LinearLayout.LayoutParams clearParams = full(stack ? -2 : 48);
+        if (stack) clearParams.topMargin = dp(6);
+        else { clearParams.width = -2; clearParams.leftMargin = dp(12); }
         rememberRow.addView(clearPasswordsButton, clearParams);
         form.addView(rememberRow, spaced(-1, -2));
         loginButton = button(getString(R.string.login_connect), v -> connect());
@@ -667,24 +722,82 @@ public final class MainActivity extends Activity {
         generation++;
         state = HOME;
         releasePlayer();
+        drawHome(focus);
+    }
+
+    private void singleLine(TextView label) {
+        label.setSingleLine(true);
+        label.setEllipsize(android.text.TextUtils.TruncateAt.END);
+    }
+
+    private void showMore(Button update) {
+        hideKeyboard();
+        LinearLayout box = vertical();
+        box.setPadding(dp(12), dp(8), dp(12), dp(4));
+        ScrollView scroll = new ScrollView(this);
+        scroll.addView(box);
+        AlertDialog.Builder builder = new AlertDialog.Builder(this).setView(scroll)
+                .setNegativeButton(R.string.action_close, null);
+        if (!shortScreen()) builder.setTitle(R.string.home_more);
+        AlertDialog dialog = builder.create();
+        addMenuRow(box, dialog, getString(R.string.media_playback), this::showPlaybackSettings,
+                getString(R.string.media_connection), this::confirmDisconnect);
+        addMenuRow(box, dialog, update.getText().toString(), update::performClick,
+                getString(R.string.language_button), this::chooseLanguage);
+        dialog.show();
+    }
+
+    private void addMenuRow(LinearLayout box, AlertDialog dialog, String left, Runnable first,
+                            String right, Runnable second) {
+        LinearLayout line = row();
+        LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(0, -2, 1);
+        params.setMargins(dp(3), dp(3), dp(3), dp(3));
+        line.addView(button(left, v -> { dialog.dismiss(); first.run(); }), params);
+        line.addView(button(right, v -> { dialog.dismiss(); second.run(); }), new LinearLayout.LayoutParams(params));
+        box.addView(line, full(-2));
+    }
+
+    private void drawHome(int focus) {
         basePage();
         LinearLayout header = row();
-        TextView title = text(getString(R.string.home_title), 24, Color.WHITE);
+        TextView title = text(getString(compact() ? R.string.short_brand : R.string.home_title),
+                compact() ? 20 : 24, Color.WHITE);
         title.setSingleLine(true);
         title.setEllipsize(android.text.TextUtils.TruncateAt.END);
         title.setTypeface(null, Typeface.BOLD);
         header.addView(title, new LinearLayout.LayoutParams(0, -2, 1));
         Button saved = button(getString(R.string.media_favorites), v -> enterLibrary(FAVORITES));
         Button recent = button(getString(R.string.home_history), v -> enterLibrary(WATCH_HISTORY));
-        Button[] actions = {saved, recent, button(getString(R.string.media_playback), v -> showPlaybackSettings()),
-                button(getString(R.string.home_sources), v -> showSources()), button(getString(R.string.media_connection), v -> confirmDisconnect()), updateSelector(), languageSelector()};
+        Button sourcesAction = button(getString(R.string.home_sources), v -> showSources());
+        Button update = updateSelector();
+        Button[] actions;
+        if (compact()) {
+            languageButton = button(getString(R.string.home_more), v -> showMore(update));
+            actions = new Button[]{saved, recent, sourcesAction, languageButton};
+        } else {
+            actions = new Button[]{saved, recent, button(getString(R.string.media_playback), v -> showPlaybackSettings()),
+                    sourcesAction, button(getString(R.string.media_connection), v -> confirmDisconnect()), update, languageSelector()};
+        }
+        int gap = dp(compact() ? 5 : 7);
+        int pad = dp(compact() ? 8 : 12);
+        int space = dp(contentWidthDp());
         for (Button action : actions) {
-            action.setTextSize(16);
-            action.setMinWidth(0);
-            action.setMinimumWidth(0);
-            action.setPadding(dp(12), dp(8), dp(12), dp(8));
+            action.setTextSize(compact() ? 15 : 16);
+            action.setPadding(pad, dp(6), pad, dp(6));
+            action.measure(0, 0);
+            space -= gap + action.getMeasuredWidth();
+        }
+        if (space < dp(84)) title.setVisibility(View.GONE);
+        for (Button action : actions) {
             LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(-2, -2);
-            params.leftMargin = dp(7);
+            if (space < 0) {
+                params.width = 0;
+                params.weight = 1;
+                action.setPadding(dp(2), 0, dp(2), 0);
+                singleLine(action);
+                action.setTextSize(14);
+            }
+            params.leftMargin = gap;
             header.addView(action, params);
         }
         page.addView(header);
@@ -704,7 +817,8 @@ public final class MainActivity extends Activity {
             return;
         }
         LinearLayout searchRow = row();
-        queryInput = input(getString(R.string.home_search_hint), InputType.TYPE_CLASS_TEXT);
+        queryInput = input(getString(compact() ? R.string.home_search_label : R.string.home_search_hint),
+                InputType.TYPE_CLASS_TEXT);
         queryInput.setContentDescription(getString(R.string.home_search_label));
         queryInput.setText(query);
         queryInput.setImeOptions(EditorInfo.IME_ACTION_SEARCH);
@@ -716,17 +830,28 @@ public final class MainActivity extends Activity {
         queryParams.rightMargin = dp(12);
         searchRow.addView(queryInput, queryParams);
         searchButton = button(getString(R.string.home_search), v -> search());
-        searchRow.addView(searchButton, new LinearLayout.LayoutParams(dp(110), dp(50)));
+        searchRow.addView(searchButton, new LinearLayout.LayoutParams(compact() ? -2 : dp(110), dp(50)));
+        compactHistory = null;
+        if (shortScreen()) {
+            compactHistory = button(getString(contentWidthDp() < 500 ? R.string.short_recent : R.string.search_recent), v -> showAllSearchHistory());
+            LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(-2, dp(50));
+            params.leftMargin = dp(6);
+            searchRow.addView(compactHistory, params);
+        }
         page.addView(searchRow, spaced(-1, -2));
         recentSearches = row();
         page.addView(recentSearches, spaced(-1, 48));
         renderSearchHistory();
-        resultCount = text(movies.isEmpty() ? getString(R.string.home_start) : getString(R.string.home_results, movies.size()), 17, ACCENT);
+        resultCount = text(movies.isEmpty() ? getString(R.string.home_start) : getString(compact() ? R.string.short_results : R.string.home_results, movies.size()), 17, ACCENT);
+        if (compact()) {
+            resultCount.setTextSize(14);
+            singleLine(resultCount);
+        }
         page.addView(resultCount);
         resultGrid = new GridView(this);
-        resultGrid.setNumColumns(3);
-        resultGrid.setHorizontalSpacing(dp(14));
-        resultGrid.setVerticalSpacing(dp(12));
+        resultGrid.setNumColumns(layout.results);
+        resultGrid.setHorizontalSpacing(dp(compact() ? 8 : 14));
+        resultGrid.setVerticalSpacing(dp(compact() ? 8 : 12));
         resultGrid.setClipToPadding(false);
         resultGrid.setPadding(dp(4), dp(4), dp(4), dp(4));
         resultGrid.setSelector(android.R.color.transparent);
@@ -742,6 +867,7 @@ public final class MainActivity extends Activity {
         });
         page.addView(resultGrid, new LinearLayout.LayoutParams(-1, 0, 1));
         statusText = text(sources.length() == 0 ? getString(R.string.home_no_sources) : getString(R.string.home_navigation), 14, MUTED);
+        if (shortScreen()) singleLine(statusText);
         page.addView(statusText);
         if (!movies.isEmpty()) resultGrid.setSelection(Math.min(resultPosition, movies.size() - 1));
         if (focus == FAVORITES || focus == WATCH_HISTORY) {
@@ -787,7 +913,7 @@ public final class MainActivity extends Activity {
             if (movie != null) movies.add(movie);
         }
         ((BaseAdapter) resultGrid.getAdapter()).notifyDataSetChanged();
-        resultCount.setText(getString(R.string.home_results, movies.size()));
+        resultCount.setText(getString(compact() ? R.string.short_results : R.string.home_results, movies.size()));
         JSONArray failures = result.optJSONArray("failures");
         int failed = failures == null ? 0 : failures.length();
         if (first && !movies.isEmpty()) focusItem(resultGrid, 0);
@@ -829,6 +955,11 @@ public final class MainActivity extends Activity {
         if (recentSearches == null || client == null) return;
         recentSearches.removeAllViews();
         List<String> words = searchHistory.list(client.libraryId());
+        if (compactHistory != null) {
+            recentSearches.setVisibility(View.GONE);
+            compactHistory.setVisibility(words.isEmpty() ? View.GONE : View.VISIBLE);
+            return;
+        }
         recentSearches.setVisibility(words.isEmpty() ? View.GONE : View.VISIBLE);
         if (words.isEmpty()) return;
         recentSearches.addView(text(getString(R.string.search_recent), 15, MUTED), new LinearLayout.LayoutParams(dp(78), -2));
@@ -852,7 +983,8 @@ public final class MainActivity extends Activity {
 
     private void showAllSearchHistory() {
         final List<String> words = searchHistory.list(client.libraryId());
-        new AlertDialog.Builder(this).setTitle(getString(R.string.search_recent))
+        hideKeyboard();
+        AlertDialog.Builder chooser = new AlertDialog.Builder(this).setTitle(getString(R.string.search_recent))
             .setItems(words.toArray(new String[0]), (dialog, which) -> {
                 final String word = words.get(which);
                 new AlertDialog.Builder(this).setTitle(word)
@@ -863,7 +995,9 @@ public final class MainActivity extends Activity {
                             catch (Exception error) { toast(getString(R.string.search_remove_failed)); }
                         }
                     }).setNegativeButton(getString(R.string.action_cancel), null).show();
-            }).setNegativeButton(getString(R.string.action_close), null).show();
+            }).setNegativeButton(getString(R.string.action_close), null);
+        if (shortScreen()) chooser.setNeutralButton(R.string.search_clear, (d, i) -> confirmClearSearchHistory());
+        chooser.show();
     }
 
     private void confirmClearSearchHistory() {
@@ -954,14 +1088,16 @@ public final class MainActivity extends Activity {
         boolean saved = screen == FAVORITES;
         basePage();
         LinearLayout header = row();
-        TextView title = text(getString(saved ? R.string.media_favorites : R.string.media_recent), 29, Color.WHITE);
+        TextView title = text(getString(saved ? R.string.media_favorites : compact() ? R.string.home_history : R.string.media_recent),
+                compact() ? 20 : 29, Color.WHITE);
+        singleLine(title);
         title.setTypeface(null, Typeface.BOLD);
         header.addView(title, new LinearLayout.LayoutParams(0, -2, 1));
         Button clear = button(getString(saved ? R.string.media_clear_favorites : R.string.media_clear_history), v -> confirmClearLibrary(screen));
         clear.setEnabled(!entries.isEmpty());
         clear.setAlpha(entries.isEmpty() ? 0.45f : 1f);
         header.addView(clear);
-        Button back = button(getString(R.string.media_home), v -> showHome(screen));
+        Button back = button(getString(compact() ? R.string.short_back : R.string.media_home), v -> showHome(screen));
         LinearLayout.LayoutParams margin = new LinearLayout.LayoutParams(-2, -2);
         margin.leftMargin = dp(10);
         header.addView(back, margin);
@@ -974,7 +1110,8 @@ public final class MainActivity extends Activity {
             return;
         }
         int hintId = saved ? R.plurals.media_favorites_hint : R.plurals.media_recent_hint;
-        page.addView(text(getResources().getQuantityString(hintId, entries.size(), entries.size()), 16, MUTED));
+        if (!shortScreen()) page.addView(text(getResources().getQuantityString(hintId,
+                entries.size(), entries.size()), compact() ? 14 : 16, MUTED));
         ListView list = new ListView(this);
         list.setDivider(null);
         list.setDividerHeight(dp(12));
@@ -989,13 +1126,14 @@ public final class MainActivity extends Activity {
                 LibraryEntry entry = entries.get(position);
                 JSONObject record = entry.progress, movie = entry.movie;
                 LinearLayout cell = row();
-                cell.setPadding(dp(18), dp(10), dp(18), dp(10));
+                int inset = dp(compact() ? 8 : 18);
+                cell.setPadding(inset, dp(8), inset, dp(8));
                 LinearLayout info = vertical();
                 cell.addView(info, new LinearLayout.LayoutParams(0, -2, 1));
                 cell.setBackground(focusBackground());
                 String name = movieTitle(movie, null);
                 if (record != null) name = getString(R.string.media_title_episode, name, record.optInt("episodeIndex") + 1);
-                TextView heading = text(name, 22, Color.WHITE);
+                TextView heading = text(name, compact() ? 17 : 22, Color.WHITE);
                 heading.setSingleLine(true);
                 heading.setEllipsize(android.text.TextUtils.TruncateAt.END);
                 info.addView(heading);
@@ -1010,13 +1148,14 @@ public final class MainActivity extends Activity {
                             duration > 0 ? formatTime(duration) : "--:--");
                 }
                 int summaryId = !saved && isFavorite(movie) ? R.string.media_saved_summary : R.string.media_summary;
-                TextView summary = text(getString(summaryId, movie.optString("sourceName"), progress), 16, ACCENT);
-                summary.setSingleLine(true);
+                TextView summary = text(getString(summaryId, movie.optString("sourceName"), progress), compact() ? 14 : 16, ACCENT);
+                singleLine(summary);
+                summary.setEllipsize(android.text.TextUtils.TruncateAt.MIDDLE);
                 info.addView(summary);
                 int action = record == null ? R.string.media_choose : finished
                         ? (saved ? R.string.media_check_next : R.string.media_replay) : R.string.media_resume;
                 LinearLayout cue = vertical();
-                TextView hint = text(getString(R.string.media_action, getString(action)), 17, Color.WHITE);
+                TextView hint = text(getString(R.string.media_action, getString(action)), compact() ? 14 : 17, Color.WHITE);
                 hint.setGravity(Gravity.END);
                 cue.addView(hint, full(-2));
                 if (record != null && !finished && record.optLong("durationMs") > 0) {
@@ -1026,7 +1165,7 @@ public final class MainActivity extends Activity {
                     bar.setProgressTintList(android.content.res.ColorStateList.valueOf(ACCENT));
                     cue.addView(bar, full(10));
                 }
-                cell.addView(cue, new LinearLayout.LayoutParams(dp(170), -2));
+                cell.addView(cue, new LinearLayout.LayoutParams(dp(compact() ? 104 : 170), -2));
                 return cell;
             }
         });
@@ -1042,7 +1181,8 @@ public final class MainActivity extends Activity {
             return true;
         });
         page.addView(list, new LinearLayout.LayoutParams(-1, 0, 1));
-        statusText = text(getString(R.string.media_library_controls), 14, MUTED);
+        statusText = text(getString(shortScreen() ? R.string.short_library_controls : R.string.media_library_controls), 14, MUTED);
+        if (shortScreen()) singleLine(statusText);
         page.addView(statusText);
         int target = Math.min(libraryPosition, entries.size() - 1);
         for (int i = 0; i < entries.size(); i++) {
@@ -1170,7 +1310,7 @@ public final class MainActivity extends Activity {
         settings.setPadding(dp(24), dp(8), dp(24), dp(12));
         CheckBox autoNext = new CheckBox(this);
         autoNext.setText(R.string.media_autoplay);
-        autoNext.setTextSize(20);
+        autoNext.setTextSize(compact() ? 16 : 20);
         autoNext.setTextColor(Color.WHITE);
         autoNext.setBackground(focusBackground());
         autoNext.setChecked(playbackPreferences.autoNextEnabled());
@@ -1179,10 +1319,11 @@ public final class MainActivity extends Activity {
             try { playbackPreferences.setAutoNextEnabled(enabled); applyPlaybackPreferences(); }
             catch (Exception error) { toast(getString(R.string.media_autoplay_error)); }
         });
-        settings.addView(autoNext, spaced(-1, 54));
+        autoNext.setMinHeight(dp(48));
+        settings.addView(autoNext, spaced(-1, -2));
         CheckBox subtitles = new CheckBox(this);
         subtitles.setText(R.string.media_subtitles);
-        subtitles.setTextSize(20);
+        subtitles.setTextSize(compact() ? 16 : 20);
         subtitles.setTextColor(Color.WHITE);
         subtitles.setBackground(focusBackground());
         subtitles.setChecked(playbackPreferences.subtitlesEnabled());
@@ -1191,7 +1332,8 @@ public final class MainActivity extends Activity {
             try { playbackPreferences.setSubtitlesEnabled(enabled); applyPlaybackPreferences(); }
             catch (Exception error) { toast(getString(R.string.media_subtitle_error)); }
         });
-        settings.addView(subtitles, spaced(-1, 54));
+        subtitles.setMinHeight(dp(48));
+        settings.addView(subtitles, spaced(-1, -2));
         Button quality = button(getString(R.string.media_quality_choice, qualityLabel()), null);
         quality.setOnClickListener(view -> {
             String[] labels = {getString(R.string.media_auto), getString(R.string.media_smooth_hint),
@@ -1208,7 +1350,7 @@ public final class MainActivity extends Activity {
                 dialog.dismiss();
             }).setNegativeButton(R.string.media_cancel, null).show();
         });
-        settings.addView(quality, spaced(-1, 48));
+        settings.addView(quality, spaced(-1, -2));
         Button speed = button(getString(R.string.media_speed_choice, Float.toString(playbackPreferences.playbackSpeed())), null);
         speed.setOnClickListener(view -> {
             float[] rates = PlaybackPreferences.playbackSpeeds();
@@ -1228,7 +1370,7 @@ public final class MainActivity extends Activity {
                 dialog.dismiss();
             }).setNegativeButton(R.string.media_cancel, null).show();
         });
-        settings.addView(speed, spaced(-1, 48));
+        settings.addView(speed, spaced(-1, -2));
         if (player != null) {
             boolean hasText = false;
             for (androidx.media3.common.Tracks.Group group : player.getCurrentTracks().getGroups()) {
@@ -1555,41 +1697,85 @@ public final class MainActivity extends Activity {
 
     private void renderDetail(JSONObject previous) {
         basePage();
-        LinearLayout header = row();
         JSONObject info = detail == null ? null : detail.optJSONObject("videoInfo");
         String title = movieTitle(selectedMovie, info);
-        TextView heading = text(title, 29, Color.WHITE);
-        heading.setMaxLines(2);
-        heading.setTypeface(null, Typeface.BOLD);
-        header.addView(heading, new LinearLayout.LayoutParams(0, -2, 1));
-        favoriteButton = button(favoriteLabel(selectedMovie), v -> toggleFavorite(selectedMovie));
-        header.addView(favoriteButton);
+        String metadata = getResources().getQuantityString(R.plurals.media_episode_info, episodes.length(),
+                selectedMovie.optString("sourceName"), episodes.length(), selectedMovie.optString("year"),
+                selectedMovie.optString("area")).trim();
+        String description = info == null || info.isNull("desc") ? ""
+                : info.optString("desc").replaceAll("<[^>]*>", "").replace("&nbsp;", " ").trim();
         String backLabel = getString(detailParent == FAVORITES ? R.string.media_back_favorites
                 : detailParent == WATCH_HISTORY ? R.string.media_back_history : R.string.media_back_results);
-        LinearLayout.LayoutParams margin = new LinearLayout.LayoutParams(-2, -2);
-        margin.leftMargin = dp(10);
-        header.addView(button(backLabel, v -> returnFromDetail()), margin);
-        page.addView(header);
-        page.addView(text(getResources().getQuantityString(R.plurals.media_episode_info, episodes.length(),
-                selectedMovie.optString("sourceName"), episodes.length(), selectedMovie.optString("year"),
-                selectedMovie.optString("area")), 17, ACCENT));
-        if (info != null && !info.optString("desc").isEmpty()) {
-            TextView description = text(info.optString("desc").replaceAll("<[^>]*>", "").replace("&nbsp;", " "), 16, MUTED);
-            description.setMaxLines(2);
-            page.addView(description);
-        }
-        page.addView(text(getString(R.string.media_episode_hint), 19, Color.WHITE), spaced(-1, -2));
         LibraryEntry entry = new LibraryEntry(selectedMovie, previous);
         int savedIndex = entry.resumeIndex(episodes.length(), false);
-        if (savedIndex >= 0 && entry.positionFor(savedIndex) > 0) {
-            page.addView(button(getString(R.string.media_resume_episode, savedIndex + 1,
-                    formatTime(entry.positionFor(savedIndex))),
-                view -> playFromEntry(entry, savedIndex)), spaced(-1, 46));
+        boolean canResume = savedIndex >= 0 && entry.positionFor(savedIndex) > 0;
+        boolean small = compact() || getResources().getConfiguration().fontScale > 1.25f;
+        int width = dp(contentWidthDp());
+        int gap = dp(small ? 6 : 10);
+
+        LinearLayout header = row();
+        LinearLayout summary = vertical();
+        TextView heading = text(title, small ? 19 : 29, Color.WHITE);
+        heading.setMaxLines(small ? 1 : 2);
+        heading.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        heading.setTypeface(null, Typeface.BOLD);
+        summary.addView(heading, full(-2));
+        TextView source = text(metadata, small ? 14 : 17, ACCENT);
+        source.setMaxLines(1);
+        source.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        if (small) {
+            heading.setPadding(0, 0, 0, 0);
+            source.setPadding(0, 0, 0, 0);
+            summary.addView(source, full(-2));
         }
+        header.addView(summary, new LinearLayout.LayoutParams(0, -2, 1));
+        // Keep the full title, source and synopsis accessible even when the preview is elided.
+        String detailsLabel = getString(R.string.media_details);
+        Button details = button(detailsLabel, view -> new AlertDialog.Builder(this)
+                .setTitle(R.string.media_details)
+                .setMessage(title + "\n" + metadata + (description.isEmpty() ? "" : "\n\n" + description))
+                .setPositiveButton(R.string.media_done, null).show());
+        favoriteButton = button(favoriteLabel(selectedMovie), v -> toggleFavorite(selectedMovie));
+        Button back = button(backLabel, v -> returnFromDetail());
+        LinearLayout actions = small ? row() : header;
+        // Reserve room for the longer label before a favorite toggle changes the text.
+        int favoriteWidth = small ? (canResume ? (width - gap) * 45 / 100 : width) : -2;
+        actions.addView(favoriteButton, detailActionParams(favoriteButton, getString(R.string.media_remove),
+                favoriteWidth, 0));
+        header.addView(details, detailActionParams(details, detailsLabel, small ? width / 5 : -2, gap));
+        header.addView(back, detailActionParams(back, backLabel, small ? width / 3 : -2, gap));
+        page.addView(header, full(-2));
+        if (!small) page.addView(source, full(-2));
+        if (!description.isEmpty() && !shortScreen()) {
+            TextView preview = text(description, small ? 14 : 16, MUTED);
+            preview.setMaxLines(small ? 1 : 2);
+            preview.setEllipsize(android.text.TextUtils.TruncateAt.END);
+            page.addView(preview, full(-2));
+        }
+        if (!small) page.addView(text(getString(R.string.media_episode_hint), 19, Color.WHITE), spaced(-1, -2));
+        if (canResume) {
+            String resumeLabel = getString(R.string.media_resume_episode, savedIndex + 1,
+                    formatTime(entry.positionFor(savedIndex)));
+            Button resume = button(resumeLabel, view -> playFromEntry(entry, savedIndex));
+            if (small) actions.addView(resume, detailActionParams(resume, resumeLabel, width - favoriteWidth - gap, gap));
+            else page.addView(resume, spaced(-1, -2));
+        }
+        if (small) {
+            LinearLayout.LayoutParams params = full(-2);
+            params.topMargin = gap;
+            params.bottomMargin = gap;
+            page.addView(actions, params);
+        }
+
         GridView grid = new GridView(this);
-        grid.setNumColumns(6);
-        grid.setHorizontalSpacing(dp(12));
-        grid.setVerticalSpacing(dp(12));
+        int spacing = dp(small ? 8 : 12);
+        int episodeSize = small ? 16 : 18;
+        TextView sample = text(getString(R.string.media_episode, episodes.length()), episodeSize, Color.WHITE);
+        int labelWidth = (int) Math.ceil(sample.getPaint().measureText(sample.getText().toString())) + dp(16);
+        int fittingColumns = Math.max(1, (width - dp(8) + spacing) / (labelWidth + spacing));
+        grid.setNumColumns(Math.min(episodeColumns(), fittingColumns));
+        grid.setHorizontalSpacing(spacing);
+        grid.setVerticalSpacing(spacing);
         grid.setPadding(dp(4), dp(4), dp(4), dp(4));
         grid.setClipToPadding(false);
         grid.setSelector(android.R.color.transparent);
@@ -1598,20 +1784,42 @@ public final class MainActivity extends Activity {
             public Object getItem(int position) { return episodes.optString(position); }
             public long getItemId(int position) { return position; }
             public View getView(int position, View convert, ViewGroup parent) {
-                TextView cell = text(getString(R.string.media_episode, position + 1), 18, Color.WHITE);
+                TextView cell = text(getString(R.string.media_episode, position + 1), episodeSize, Color.WHITE);
+                cell.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_YES);
                 cell.setGravity(Gravity.CENTER);
-                cell.setPadding(dp(8), dp(15), dp(8), dp(15));
+                cell.setPadding(dp(6), 0, dp(6), 0);
                 cell.setBackground(focusBackground());
-                cell.setLayoutParams(new android.widget.AbsListView.LayoutParams(-1, dp(62)));
+                cell.setLayoutParams(new android.widget.AbsListView.LayoutParams(-1,
+                        Math.max(dp(small ? 48 : 62), cell.getLineHeight() + dp(12))));
                 return cell;
             }
         });
         grid.setOnItemClickListener((parent, view, position, id) -> playFromEntry(entry, position));
         page.addView(grid, new LinearLayout.LayoutParams(-1, 0, 1));
         statusText = text(getString(R.string.media_episode_controls, backLabel), 14, MUTED);
-        page.addView(statusText);
+        statusText.setMaxLines(1);
+        statusText.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        if (!shortScreen()) page.addView(statusText, full(-2));
         focusItem(grid, Math.max(0, savedIndex));
     }
+
+    private LinearLayout.LayoutParams detailActionParams(Button action, String longest, int width, int margin) {
+        if (width > 0) {
+            action.setPadding(dp(6), dp(2), dp(6), dp(2));
+            action.setSingleLine(true);
+            action.setEllipsize(android.text.TextUtils.TruncateAt.END);
+            float measured = action.getPaint().measureText(longest);
+            int available = width - action.getPaddingLeft() - action.getPaddingRight() - dp(2);
+            if (measured > available) {
+                action.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX,
+                        Math.max(dp(13), action.getTextSize() * available / measured));
+            }
+        }
+        LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(width, -2);
+        params.leftMargin = margin;
+        return params;
+    }
+
 
     private class MovieAdapter extends BaseAdapter {
         public int getCount() { return movies.size(); }
@@ -1620,20 +1828,23 @@ public final class MainActivity extends Activity {
         public View getView(int position, View convert, ViewGroup parent) {
             JSONObject movie = movies.get(position);
             LinearLayout cell = vertical();
-            cell.setPadding(dp(16), dp(12), dp(16), dp(12));
+            int inset = dp(compact() ? 10 : 16);
+            int pad = dp(shortScreen() ? 6 : 12);
+            cell.setPadding(inset, pad, inset, pad);
             cell.setBackground(focusBackground());
-            cell.setLayoutParams(new android.widget.AbsListView.LayoutParams(-1, dp(126)));
-            TextView title = text(movieTitle(movie, null), 21, Color.WHITE);
+            cell.setLayoutParams(new android.widget.AbsListView.LayoutParams(-1, dp((shortScreen() ? 86 : compact() ? 112 : 130) * layout.scale)));
+            TextView title = text(movieTitle(movie, null), compact() ? 17 : 21, Color.WHITE);
             title.setTypeface(null, Typeface.BOLD);
             title.setMaxLines(2);
+            title.setEllipsize(android.text.TextUtils.TruncateAt.END);
             cell.addView(title, new LinearLayout.LayoutParams(-1, 0, 1));
             int summaryId = isFavorite(movie) ? R.string.media_saved_summary : R.string.media_summary;
             TextView source = text(getString(summaryId, movie.optString("sourceName"), movie.optString("year")), 14, ACCENT);
-            source.setSingleLine(true);
+            singleLine(source);
             cell.addView(source);
             TextView remarks = text(movie.optString("remarks", movie.optString("typeName")), 13, MUTED);
-            remarks.setSingleLine(true);
-            cell.addView(remarks);
+            singleLine(remarks);
+            if (!shortScreen()) cell.addView(remarks);
             return cell;
         }
     }
@@ -1651,43 +1862,128 @@ public final class MainActivity extends Activity {
         playerView.setUseController(false);
         playerView.setFocusable(true);
         root.addView(playerView, new FrameLayout.LayoutParams(-1, -1));
-        playbackHud = vertical();
-        playbackHud.setPadding(dp(38), dp(16), dp(38), dp(18));
-        playbackHud.setBackgroundColor(0xD9101828);
-        playbackTitle = text("", 23, Color.WHITE);
-        playbackTitle.setMaxLines(2);
-        playbackTitle.setEllipsize(android.text.TextUtils.TruncateAt.END);
-        playbackHud.addView(playbackTitle);
-        playbackTime = text(getString(R.string.media_preparing), 16, ACCENT);
-        playbackHud.addView(playbackTime);
-        playbackProgress = new ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal);
-        playbackProgress.setMax(1000);
-        playbackHud.addView(playbackProgress, full(7));
-        LinearLayout controls = row();
-        previousEpisodeButton = button(getString(R.string.media_previous), view -> playEpisode(episodeIndex - 1));
-        playPauseButton = button(getString(R.string.media_pause), view -> togglePlayback());
-        nextEpisodeButton = button(getString(R.string.media_next), view -> playEpisode(episodeIndex + 1));
-        Button settingsButton = button(getString(R.string.media_playback), view -> showPlaybackSettings());
-        Button[] playbackButtons = {previousEpisodeButton, playPauseButton, nextEpisodeButton, settingsButton};
-        for (Button control : playbackButtons) {
-            control.setId(View.generateViewId());
-            control.setOnFocusChangeListener((view, focused) -> { if (focused) showHud(); });
-            LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(0, dp(48), 1);
-            params.setMargins(dp(4), dp(6), dp(4), dp(4));
-            controls.addView(control, params);
-        }
-        playbackHud.addView(controls);
-        playbackHud.addView(text(getString(R.string.media_controls), 14, MUTED));
-        FrameLayout.LayoutParams hudParams = new FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM);
-        root.addView(playbackHud, hudParams);
-        playbackLoading = new ProgressBar(this);
-        FrameLayout.LayoutParams loadingParams = new FrameLayout.LayoutParams(dp(56), dp(56), Gravity.CENTER);
-        root.addView(playbackLoading, loadingParams);
+
+        // Media3 owns clicks on its surface. Keep this touch target out of D-pad navigation.
+        View picture = new View(this);
+        picture.setContentDescription(getString(R.string.media_toggle_controls));
+        picture.setOnClickListener(view -> {
+            if (playbackHud.getVisibility() == View.VISIBLE) {
+                if (playbackHud.hasFocus()) playerView.requestFocusFromTouch();
+                playbackHud.setVisibility(View.GONE);
+            } else showHud();
+        });
+        picture.setFocusable(false);
+        root.addView(picture, new FrameLayout.LayoutParams(-1, -1));
+
+        attachPlaybackHud(root);
         setContentView(root);
         immersive();
         playerView.requestFocusFromTouch();
         if (!activityStopped) createPlayer();
         showHud();
+    }
+
+    // Rebuilding the controls during a window change must not reopen the stream.
+    private void attachPlaybackHud(FrameLayout root) {
+        boolean small = compact();
+        boolean low = shortScreen();
+        playbackHud = vertical();
+        int inset = dp(low ? 10 : small ? 18 : 38);
+        playbackHud.setPadding(inset, dp(low ? 4 : small ? 8 : 12), inset, dp(low ? 6 : small ? 10 : 14));
+        playbackHud.setBackgroundColor(0xD9101828);
+        LinearLayout info = row();
+        playbackTitle = text("", low ? 16 : small ? 19 : 23, Color.WHITE);
+        playbackTitle.setSingleLine();
+        playbackTitle.setEllipsize(android.text.TextUtils.TruncateAt.MIDDLE);
+        info.addView(playbackTitle, new LinearLayout.LayoutParams(0, -2, 1));
+        playbackTime = text(getString(R.string.media_preparing), small ? 14 : 16, ACCENT);
+        playbackTime.setSingleLine();
+        playbackTime.setPadding(dp(8), 0, 0, 0);
+        playbackTime.setEllipsize(android.text.TextUtils.TruncateAt.START);
+        info.addView(playbackTime, new LinearLayout.LayoutParams(-2, -2));
+        playbackHud.addView(info, full(-2));
+        playbackProgress = playbackSeekBar();
+        playbackHud.addView(playbackProgress, full(48));
+
+        LinearLayout controls = row();
+        previousEpisodeButton = button(getString(R.string.media_previous), view -> playEpisode(episodeIndex - 1));
+        playPauseButton = button(getString(R.string.media_pause), view -> togglePlayback());
+        nextEpisodeButton = button(getString(R.string.media_next), view -> playEpisode(episodeIndex + 1));
+        Button settingsButton = button(getString(R.string.media_playback), view -> showPlaybackSettings());
+        Button menuButton = button(getString(R.string.media_menu), view -> playbackMenu());
+        Button[] playbackButtons = {previousEpisodeButton, playPauseButton, nextEpisodeButton, settingsButton, menuButton};
+        for (Button control : playbackButtons) {
+            control.setId(View.generateViewId());
+            control.setOnFocusChangeListener((view, focused) -> { if (focused) showHud(); });
+            control.setPadding(dp(3), 0, dp(3), 0);
+            control.setSingleLine();
+            control.setEllipsize(android.text.TextUtils.TruncateAt.END);
+            control.setTextSize(small ? 15 : 17);
+            if (android.os.Build.VERSION.SDK_INT >= 26) {
+                control.setHorizontallyScrolling(false);
+                control.setAutoSizeTextTypeUniformWithConfiguration(dp(12), Math.max(dp(13),
+                    Math.round(control.getTextSize())), 1, android.util.TypedValue.COMPLEX_UNIT_PX);
+            }
+            LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(0, dp(small ? 48 : 52), 1);
+            int gap = dp(small ? 2 : 4);
+            params.setMargins(gap, 0, gap, 0);
+            controls.addView(control, params);
+        }
+        playbackHud.addView(controls);
+        if (!small) {
+            TextView hint = text(getString(R.string.media_controls), 14, MUTED);
+            hint.setMaxLines(2);
+            hint.setEllipsize(android.text.TextUtils.TruncateAt.END);
+            playbackHud.addView(hint);
+        }
+        root.addView(playbackHud, new FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM));
+        if (playbackLoading == null || playbackLoading.getParent() != root) {
+            playbackLoading = new ProgressBar(this);
+            int spinner = dp(low ? 36 : 56);
+            root.addView(playbackLoading, new FrameLayout.LayoutParams(spinner, spinner, Gravity.CENTER));
+        }
+    }
+
+    private android.widget.SeekBar playbackSeekBar() {
+        android.widget.SeekBar seek = new android.widget.SeekBar(this);
+        seek.setMax(1000);
+        seek.setFocusable(false);
+        seek.setEnabled(false);
+        seek.setContentDescription(getString(R.string.media_seek));
+        seek.setOnSeekBarChangeListener(new android.widget.SeekBar.OnSeekBarChangeListener() {
+            private ExoPlayer dragPlayer;
+            private int dragEpisode;
+
+            @Override public void onStartTrackingTouch(android.widget.SeekBar bar) {
+                dragPlayer = player;
+                dragEpisode = episodeIndex;
+                showHud();
+            }
+
+            @Override public void onProgressChanged(android.widget.SeekBar bar, int value, boolean fromUser) {
+                if (!fromUser || player == null || player.getDuration() <= 0) return;
+                long target = player.getDuration() * value / bar.getMax();
+                playbackTime.setText(getString(R.string.media_playing_time,
+                    formatTime(target), formatTime(player.getDuration())));
+                // Accessibility actions can change the value without a touch gesture.
+                if (dragPlayer == null) commitPosition(target);
+            }
+
+            @Override public void onStopTrackingTouch(android.widget.SeekBar bar) {
+                if (player != null && player == dragPlayer && episodeIndex == dragEpisode && player.getDuration() > 0) {
+                    commitPosition(player.getDuration() * bar.getProgress() / bar.getMax());
+                }
+                dragPlayer = null;
+            }
+
+            private void commitPosition(long target) {
+                if (player == null || !player.isCurrentMediaItemSeekable()) return;
+                pausedAtEpisodeEnd = false;
+                player.seekTo(target);
+                showHud();
+            }
+        });
+        return seek;
     }
 
     private MediaItem mediaItem(int index) {
@@ -1790,9 +2086,14 @@ public final class MainActivity extends Activity {
             String time = getString(player.isPlaying() ? R.string.media_playing_time : R.string.media_paused_time,
                     formatTime(position), duration > 0 ? formatTime(duration) : "--:--");
             if (!playbackTitle.getText().toString().equals(title)) playbackTitle.setText(title);
-            if (!playbackTime.getText().toString().equals(time)) playbackTime.setText(time);
-            int progress = duration > 0 ? (int) Math.min(1000, position * 1000 / duration) : 0;
-            if (playbackProgress.getProgress() != progress) playbackProgress.setProgress(progress);
+            if (playbackProgress.isPressed()) {
+                showHud();
+            } else {
+                playbackProgress.setEnabled(duration > 0 && player.isCurrentMediaItemSeekable());
+                if (!playbackTime.getText().toString().equals(time)) playbackTime.setText(time);
+                int progress = duration > 0 ? (int) Math.min(1000, position * 1000 / duration) : 0;
+                if (playbackProgress.getProgress() != progress) playbackProgress.setProgress(progress);
+            }
             updatePlaybackControls();
             if (System.currentTimeMillis() > hudDeadline && player.isPlaying() && !playbackHud.hasFocus()) playbackHud.setVisibility(View.GONE);
             saveWatchProgress(false);

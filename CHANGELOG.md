@@ -1,5 +1,14 @@
 # 更新记录 · Changelog
 
+## 0.2.0-alpha.2
+
+Android `versionCode 8`
+
+- 固定横屏，按当前窗口和字体调整首页、收藏、搜索结果和选集布局。小屏从「更多」进入设置。
+- 支持触屏呼出播放控件、拖动进度和打开选集菜单，保留遥控器按键。
+
+The landscape layout adapts to the window and font size. Compact screens group settings under More. Tap the picture to toggle controls, drag to seek or open Menu to switch episodes. Remote controls remain available.
+
 ## 0.2.0-alpha.1
 
 Android `versionCode 7`
