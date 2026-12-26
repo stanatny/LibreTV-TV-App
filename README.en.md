@@ -9,7 +9,7 @@
 
 Search and play directly on Android TV or connect to your own [LibreTV](https://github.com/LibreSpark/LibreTV) server. Search for a title and hold OK to save it. Next time, open **Favorites** to pick up where you left off.
 
-**Stable 0.2.0** · [Download APK from GitHub](https://github.com/stanatny/LibreTV-TV-App/releases/download/v0.2.0/LibreTV-TV-0.2.0.apk) · [Gitee mirror](https://gitee.com/stanatbj/libretv-tv-app/releases/download/v0.2.0/LibreTV-TV-0.2.0.apk) · [Release notes](CHANGELOG.md#020)
+**Stable 0.2.1** · [Download APK from GitHub](https://github.com/stanatny/LibreTV-TV-App/releases/download/v0.2.1/LibreTV-TV-0.2.1.apk) · [Gitee mirror](https://gitee.com/stanatbj/libretv-tv-app/releases/download/v0.2.1/LibreTV-TV-0.2.1.apk) · [Release notes](CHANGELOG.md#021)
 
 | Home and language switch | Episodes and resume | Player controls |
 | :---: | :---: | :---: |
@@ -49,7 +49,7 @@ Open **Updates** from sign-in or Home. On compact screens, open **More** first. 
 
 The app checks for stable releases at startup and waits 24 hours after each successful check before checking automatically again. Choose **Include Alpha releases** for early access. Turning it off keeps your installed version until a newer stable build is available. Choose **Download and install** and confirm on your TV. [Read the update guide](docs/UPDATES.md#on-the-tv)
 
-**Upgrading from Alpha** is possible on either channel. On some Android 9 and 10 TVs, Alpha.3 and Alpha.4 may incorrectly report an APK verification failure. If this happens, copy the stable 0.2.0 APK to a USB drive, open it on your TV and confirm the update. Do not uninstall the old app or you will lose your favorites and progress.
+**Upgrading to 0.2.1** works on either channel from stable 0.2.0 or a 0.2.1 Alpha. On some Android 9 and 10 TVs, 0.2.0-alpha.3 and 0.2.0-alpha.4 may incorrectly report an APK verification failure. If this happens, install the stable APK above via USB. Keep the old app installed to preserve favorites and progress.
 
 ## Favorites and resume
 
@@ -57,7 +57,7 @@ Hold OK on a search result to add or remove a favorite. You can also do this fro
 
 When you have saved titles, **Favorites** gets focus after sign-in. Press OK to open the list, then press OK on a title. Unwatched shows open the episode picker. Partially watched episodes resume at the saved position. If you finished an episode, the next one starts from the beginning. After the final episode, you return to the episode picker. If a source disappears, hold OK to search for the title again.
 
-Starting with 0.2.1-alpha.2, new favorites appear first. Opening a saved title from Favorites, Recently watched or search moves it to the top once the episode picker opens or playback resumes. Moving focus or failing to load the episode list leaves the order unchanged. The order persists across restarts.
+New favorites appear first. Opening a saved title from Favorites, Recently watched or search moves it to the top once the episode picker opens or playback resumes. Moving focus or failing to load the episode list leaves the order unchanged. The order persists across restarts.
 
 Each library stores up to 200 favorites on this TV. A title from the same source with the same video ID is saved once. You can save the same show from different sources. When the list is full, the app asks you to remove a title first. A favorite keeps its progress even after the title leaves the 50 most recently watched items.
 
@@ -72,9 +72,9 @@ To reset one show, hold OK and choose **Delete watch record**. The title stays i
 | Video | OK, Left, Right | Pause or resume, seek back or forward 10 seconds |
 | Video | Down | Focus the controls, then move left or right for previous, next or settings |
 | Controls | Up | Return focus to the video |
-| Video | Back | Starting with 0.2.1-alpha.1, hide visible controls or return to episodes if already hidden. During playback, controls hide after about 5 seconds of inactivity even when a button has focus. |
+| Video | Back | Hide visible controls or return to episodes if already hidden. During playback, controls hide after about 5 seconds of inactivity even when a button has focus. |
 | Video | Up or Menu | Manage a favorite, choose an episode, switch playback routes or restart |
-| Favorites | Right | Starting with 0.2.1-alpha.2, open the episode picker at the last watched episode. On a touchscreen, tap **Episodes** beside the title |
+| Favorites | Right | Open the episode picker at the last watched episode. On a touchscreen, tap **Episodes** beside the title |
 | Favorites | Hold OK | Open the menu for **Choose episode** or **Remove from favorites** without starting playback. Press Back to dismiss it |
 | Recently watched | Hold OK | Add or remove a favorite, choose an episode, search again or delete a watch record |
 | Returning to a list | Back | Restore focus to the previous selection |

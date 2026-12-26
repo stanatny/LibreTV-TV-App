@@ -9,7 +9,7 @@ A bilingual Android TV client with direct Apple CMS search and optional self-hos
 
 客厅版优先由 Android TV 直接搜索和播放，也能连接自建 [LibreTV](https://github.com/LibreSpark/LibreTV)。支持简体中文和英文。用遥控器搜到想追的剧，长按确认键收藏。下次从「我的收藏」打开就能接着看，无需手机投屏。
 
-**0.2.0 正式版** · [从 GitHub 下载 APK](https://github.com/stanatny/LibreTV-TV-App/releases/download/v0.2.0/LibreTV-TV-0.2.0.apk) · [从 Gitee 下载同一安装包](https://gitee.com/stanatbj/libretv-tv-app/releases/download/v0.2.0/LibreTV-TV-0.2.0.apk) · [更新记录](CHANGELOG.md#020)
+**0.2.1 正式版** · [从 GitHub 下载 APK](https://github.com/stanatny/LibreTV-TV-App/releases/download/v0.2.1/LibreTV-TV-0.2.1.apk) · [从 Gitee 下载同一安装包](https://gitee.com/stanatbj/libretv-tv-app/releases/download/v0.2.1/LibreTV-TV-0.2.1.apk) · [更新记录](CHANGELOG.md#021)
 
 | 首页与语言切换 | 选集与续播 | 播放控制 |
 | :---: | :---: | :---: |
@@ -49,7 +49,7 @@ A bilingual Android TV client with direct Apple CMS search and optional self-hos
 
 默认在启动时检查正式版，检查成功后间隔 24 小时再自动检查。想试用新功能，可勾选「接收 Alpha 测试版」。取消勾选不会降级。发现新版本后，选择「下载并安装」，再在电视系统中确认。[查看更新说明](docs/UPDATES.md)
 
-**从 Alpha 升级**时，两个通道都能收到 0.2.0 正式版。部分 Android 9、10 电视上的 Alpha.3 或 Alpha.4 可能误报「安装包校验失败」。遇到这种情况，请用 U 盘直接覆盖安装上方的 0.2.0 正式版。请勿卸载旧版，以保留收藏和观看进度。
+**升级到 0.2.1** 时，0.2.0 正式版和 0.2.1 Alpha 用户都能直接检查更新，无需切换通道。部分 Android 9、10 电视上的 0.2.0-alpha.3 或 0.2.0-alpha.4 可能误报「安装包校验失败」。此时请用 U 盘覆盖安装上方的正式版。请勿卸载旧版，以保留收藏和观看进度。
 
 ## 收藏与追剧
 
@@ -57,7 +57,7 @@ A bilingual Android TV client with direct Apple CMS search and optional self-hos
 
 有收藏时，冷启动登录后会默认选中[「我的收藏」](docs/screenshots/favorites.png)。按确认键打开列表，选中剧名再按确认键。没看过的剧会打开选集页，看到一半的剧会从上次停下的位置继续。上一集已经看完时，有下一集就从下一集开头播放，已经看完最后一集则回到选集页。原片源失效时，长按确认键可以按片名重新搜索。
 
-从 0.2.1-alpha.2 起，新收藏的剧排在最前。从「我的收藏」「最近观看」或搜索结果打开已收藏的剧，进入选集页或续播后，它就回到首位。只移动焦点或加载选集失败时，顺序保持不变。重启应用后仍保留这个顺序。
+新收藏的剧排在最前。从「我的收藏」「最近观看」或搜索结果打开已收藏的剧，进入选集页或续播后，它就回到首位。只移动焦点或加载选集失败时，顺序保持不变。重启应用后仍保留这个顺序。
 
 电视直连及每个服务器各自保存最多 200 条收藏。相同片源和影片 ID 的条目只保留一份，同名剧可收藏不同片源。收藏满时会提示先移除条目。即使一部剧已不在最近 50 条观看记录中，只要还在收藏里，就会保留它的进度。
 
@@ -72,9 +72,9 @@ A bilingual Android TV client with direct Apple CMS search and optional self-hos
 | 播放画面 | 确认、左、右 | 暂停或继续，快退或快进 10 秒 |
 | 播放画面 | 下 | 进入控制条，左右选择上一集、下一集或播放设置 |
 | 控制条 | 上 | 把焦点移回视频 |
-| 播放画面 | 返回 | 从 0.2.1-alpha.1 起，先收起控制条，控制条已隐藏时返回选集。播放中闲置约 5 秒会自动收起，即使焦点停在按钮上 |
+| 播放画面 | 返回 | 先收起控制条，控制条已隐藏时返回选集。播放中闲置约 5 秒会自动收起，即使焦点停在按钮上 |
 | 播放画面 | 上或菜单 | 收藏、选集、切换直连与服务器代理、从头播放 |
-| 我的收藏 | 右方向键 | 从 0.2.1-alpha.2 起，打开选集页并停在上次看的那一集。触屏可点剧名旁的「选集」按钮 |
+| 我的收藏 | 右方向键 | 打开选集页并停在上次看的那一集。触屏可点剧名旁的「选集」按钮 |
 | 我的收藏 | 长按确认 | 菜单里有「选择集数」和「取消收藏」，都不会开始播放。按返回可关闭菜单 |
 | 最近观看 | 长按确认 | 收藏或取消收藏、选集、重新搜索或删除观看记录 |
 | 返回列表 | 返回 | 回到上一级并恢复原来的焦点 |

@@ -1,5 +1,17 @@
 # 更新记录 · Changelog
 
+## 0.2.1
+
+Android `versionCode 16` · 正式版 · Stable
+
+- 从 0.2.0 或 0.2.1 Alpha 升级时，无需切换更新通道。直接覆盖安装可保留收藏和观看进度。
+- 新收藏或最近打开的剧排在最前。在「我的收藏」中按右键或点「选集」可挑集，短按确认键续播，长按确认键可取消收藏。
+- 播放时闲置约 5 秒，控制条自动收起。按返回键先收起可见的控制条，隐藏后再按返回键回到选集。
+
+- Update in place from 0.2.0 or a 0.2.1 Alpha on either channel to keep favorites and playback progress.
+- Favorites shows newly saved and recently opened titles first. Press Right or tap **Episodes** to pick an episode, press OK to resume, or hold OK to remove a favorite.
+- During playback, controls hide after about five seconds of inactivity. Back hides visible controls. With controls hidden, Back returns to episodes.
+
 ## 0.2.1-alpha.2
 
 Android `versionCode 15` · 测试版 · Pre-release
