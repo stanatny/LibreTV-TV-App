@@ -1,5 +1,14 @@
 # 更新记录 · Changelog
 
+## 0.2.1-alpha.1
+
+Android `versionCode 14` · 测试版 · Pre-release
+
+- 播放时，即使焦点停在「下一集」等按钮上，控制条也会在闲置约 5 秒后收起。方向键操作和拖动进度条会重新计时。
+- 返回键先收起可见的控制条，保留播放或暂停状态。控制条隐藏时，按返回回到选集。
+
+Playback controls now hide after about 5 seconds of inactivity even when a button has focus. Remote navigation and scrubbing reset the timer. Back hides visible controls without changing playback or pause. With controls hidden, Back returns to episodes.
+
 ## 0.2.0
 
 Android `versionCode 13` · 正式版 · Stable

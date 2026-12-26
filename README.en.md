@@ -70,6 +70,7 @@ To reset one show, hold OK and choose **Delete watch record**. The title stays i
 | Video | OK, Left, Right | Pause or resume, seek back or forward 10 seconds |
 | Video | Down | Focus the controls, then move left or right for previous, next or settings |
 | Controls | Up | Return focus to the video |
+| Video | Back | Starting with 0.2.1-alpha.1, hide visible controls or return to episodes if already hidden. During playback, controls hide after about 5 seconds of inactivity even when a button has focus. |
 | Video | Up or Menu | Manage a favorite, choose an episode, switch playback routes or restart |
 | Favorites or Recently watched | Hold OK | Choose an episode, search again or manage the entry |
 | Returning to a list | Back | Restore focus to the previous selection |
