@@ -95,6 +95,42 @@ public final class FavoriteStoreTest {
         assertTrue(store.contains(A, movie("2")));
     }
 
+    @Test public void openingMovesOnlyThatFavoriteAndKeepsItsProgressAfterReopen() throws Exception {
+        JSONObject first = movie("1");
+        JSONObject otherSource = movie("1").put("sourceKey", "other_source");
+        store.add(A, first);
+        store.add(A, otherSource);
+        store.add(A, movie("2"));
+        store.add(B, first);
+        store.add(B, movie("3"));
+        WatchHistory positions = new WatchHistory(context);
+        positions.save(A, first, 2, 20100, 60000);
+
+        store.moveToFront(A, movie("1").put("name", "Changed search result"));
+        FavoriteStore reopened = new FavoriteStore(context);
+        List<JSONObject> list = reopened.list(A);
+        assertEquals(3, list.size());
+        assertEquals(WatchHistory.identity(first), WatchHistory.identity(list.get(0)));
+        assertEquals(first.getString("name"), list.get(0).getString("name"));
+        assertEquals("2", list.get(1).getString("vodId"));
+        assertEquals(WatchHistory.identity(otherSource), WatchHistory.identity(list.get(2)));
+        assertEquals("3", reopened.list(B).get(0).getString("vodId"));
+        assertEquals(20100, positions.find(A, "fixture_source", "1").getLong("positionMs"));
+        positions.clear(A);
+        assertEquals(WatchHistory.identity(first), WatchHistory.identity(reopened.list(A).get(0)));
+    }
+
+    @Test public void openingDoesNotAddOrRestoreMissingFavorites() throws Exception {
+        store.add(DirectLibrary.ID, movie("1"));
+        store.add(DirectLibrary.ID, movie("2"));
+        store.remove(DirectLibrary.ID, movie("1"));
+        store.moveToFront(DirectLibrary.ID, movie("1"));
+        store.moveToFront(DirectLibrary.ID, movie("3"));
+        store.moveToFront(DirectLibrary.ID, movie("2"));
+        assertEquals(1, store.list(DirectLibrary.ID).size());
+        assertEquals("2", store.list(DirectLibrary.ID).get(0).getString("vodId"));
+    }
+
     @Test public void onlyEquivalentServerRootsShareBookmarks() throws Exception {
         store.add("HTTP://FAVORITE-A.INVALID:80/", movie("one"));
         assertTrue(store.contains("favorite-a.invalid", movie("one")));
@@ -139,8 +175,11 @@ public final class FavoriteStoreTest {
         assertEquals(200, items.size());
         assertEquals("199", items.get(0).getString("vodId"));
         assertEquals("0", items.get(199).getString("vodId"));
-        store.add(A, movie("0"));
+        store.moveToFront(A, movie("0"));
         assertEquals("0", store.list(A).get(0).getString("vodId"));
+        assertEquals(200, store.list(A).size());
+        store.add(A, movie("1"));
+        assertEquals("1", store.list(A).get(0).getString("vodId"));
         store.remove(A, movie("199"));
         store.add(A, movie("200"));
         assertTrue(store.contains(A, movie("200")));

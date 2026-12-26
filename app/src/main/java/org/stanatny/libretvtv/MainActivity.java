@@ -1035,6 +1035,19 @@ public final class MainActivity extends Activity {
         return session == client && !isFinishing() && !isDestroyed();
     }
 
+    private void recordFavoriteOpen(ViewingSession session, JSONObject movie) {
+        if (!isFavorite(movie)) return;
+        final String origin = session.libraryId();
+        // Queue before the next library read so Back restores focus on the moved row.
+        HISTORY_IO.execute(() -> {
+            try {
+                favorites.moveToFront(origin, movie);
+            } catch (RuntimeException error) {
+                handler.post(() -> { if (active(session)) toast(UiErrors.message(MainActivity.this, error)); });
+            }
+        });
+    }
+
     private void toggleFavorite(JSONObject movie) {
         final ViewingSession session = client;
         final String origin = session.libraryId();
@@ -1652,6 +1665,7 @@ public final class MainActivity extends Activity {
             detail = value;
             episodes = value.optJSONArray("episodes");
             validateEpisodes();
+            recordFavoriteOpen(session, movie);
             detailParent = parent;
             selectedMovie = movie;
             int index = entry.resumeIndex(episodes.length(), parent == FAVORITES);

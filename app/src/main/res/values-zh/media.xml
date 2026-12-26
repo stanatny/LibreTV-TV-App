@@ -116,7 +116,7 @@
     <string name="media_exit_prompt">退出 %1$s？</string>
 
     <plurals name="media_favorites_hint">
-        <item quantity="other">%1$d 部 · 按收藏时间排列 · 确认续播或选集</item>
+        <item quantity="other">%1$d 部 · 最近打开或收藏的排在前面 · 确认续播或选集</item>
     </plurals>
     <plurals name="media_recent_hint">
         <item quantity="other">%1$d 部 · 选择记录继续观看 · 长按确认键可收藏</item>

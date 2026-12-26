@@ -27,7 +27,7 @@ public final class FavoriteStore {
         preferences = context.getSharedPreferences(PREFERENCES_NAME, Context.MODE_PRIVATE);
     }
 
-    /** Most recently added first. Returned movies are detached from persisted data. */
+    /** Most recently opened or added first. Returned movies are detached from persisted data. */
     public List<JSONObject> list(String server) {
         String key = recordKey(server);
         synchronized (LOCK) { return read(key); }
@@ -51,6 +51,20 @@ public final class FavoriteStore {
                 throw ClientError.FAVORITES_FULL.storage();
             }
             items.add(0, clean);
+            write(key, items);
+        }
+    }
+
+    /** Reorder the saved row only. An in-flight open must never restore a removed favorite. */
+    void moveToFront(String server, JSONObject movie) {
+        String key = recordKey(server);
+        JSONObject clean = WatchHistory.sanitizeMovie(movie);
+        if (clean == null) return;
+        synchronized (LOCK) {
+            List<JSONObject> items = read(key);
+            int index = indexOf(items, clean);
+            if (index <= 0) return;
+            items.add(0, items.remove(index));
             write(key, items);
         }
     }

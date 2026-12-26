@@ -116,8 +116,8 @@
     <string name="media_exit_prompt">Exit %1$s?</string>
 
     <plurals name="media_favorites_hint">
-        <item quantity="one">%1$d title · Newest first · Press OK to resume or choose an episode</item>
-        <item quantity="other">%1$d titles · Newest first · Press OK to resume or choose an episode</item>
+        <item quantity="one">%1$d title · Press OK to resume or choose an episode</item>
+        <item quantity="other">%1$d titles · Recently opened or saved first · OK to resume or pick an episode</item>
     </plurals>
     <plurals name="media_recent_hint">
         <item quantity="one">%1$d title · Press OK to resume · Hold OK to manage favorites</item>

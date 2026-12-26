@@ -1,5 +1,11 @@
 # 更新记录 · Changelog
 
+## 未发布 · Unreleased
+
+新收藏或刚打开的剧会排在「我的收藏」首位。只移动焦点或加载选集失败时，顺序保持不变。
+
+Newly saved and recently opened titles move to the top of Favorites. Moving focus or failing to load episodes leaves the order unchanged.
+
 ## 0.2.1-alpha.1
 
 Android `versionCode 14` · 测试版 · Pre-release
