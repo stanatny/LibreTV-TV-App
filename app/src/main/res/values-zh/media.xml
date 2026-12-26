@@ -77,7 +77,7 @@
     <string name="media_previous">上一集</string>
     <string name="media_pause">暂停</string>
     <string name="media_next">下一集</string>
-    <string name="media_controls">"确认：暂停 / 播放    左右：快退 / 快进 10 秒    下键：播放按钮    上键 / 菜单：选集和线路    返回：退出播放"</string>
+    <string name="media_controls">"确认：暂停 / 播放    左右：快退 / 快进 10 秒    下键：播放按钮    上键 / 菜单：选集和线路    返回：先收起，再退出"</string>
     <string name="media_proxy_fallback">直连失败，正在尝试通过服务器代理</string>
     <string name="media_playback_error">此来源暂时无法播放</string>
     <string name="media_retry">重试</string>

@@ -12,6 +12,7 @@ import android.graphics.drawable.StateListDrawable;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
+import android.os.SystemClock;
 import android.text.InputType;
 import android.text.Editable;
 import android.text.TextWatcher;
@@ -116,7 +117,8 @@ public final class MainActivity extends Activity {
     private long resumePosition = 0;
     private boolean resumePlay = true;
     private boolean pausedAtEpisodeEnd;
-    private long hudDeadline = 0;
+    private static final long HUD_TIMEOUT_MS = 4500;
+    private long hudDeadline;
     private long lastWatchSaveElapsed;
     private boolean watchSaveWarningShown;
 
@@ -1867,10 +1869,7 @@ public final class MainActivity extends Activity {
         View picture = new View(this);
         picture.setContentDescription(getString(R.string.media_toggle_controls));
         picture.setOnClickListener(view -> {
-            if (playbackHud.getVisibility() == View.VISIBLE) {
-                if (playbackHud.hasFocus()) playerView.requestFocusFromTouch();
-                playbackHud.setVisibility(View.GONE);
-            } else showHud();
+            if (!hideHud()) showHud();
         });
         picture.setFocusable(false);
         root.addView(picture, new FrameLayout.LayoutParams(-1, -1));
@@ -2023,8 +2022,12 @@ public final class MainActivity extends Activity {
                 saveWatchProgress(true);
                 showHud();
             }
-            @Override public void onIsPlayingChanged(boolean playing) { showHud(); if (!playing) saveWatchProgress(true); }
+            @Override public void onIsPlayingChanged(boolean playing) {
+                // Buffering changes isPlaying without user input. Do not reopen dismissed controls.
+                if (!playing) saveWatchProgress(true);
+            }
             @Override public void onPlayWhenReadyChanged(boolean ready, int reason) {
+                if (reason == Player.PLAY_WHEN_READY_CHANGE_REASON_USER_REQUEST) showHud();
                 updatePlaybackControls();
                 if (!ready && reason == Player.PLAY_WHEN_READY_CHANGE_REASON_END_OF_MEDIA_ITEM) {
                     pausedAtEpisodeEnd = true;
@@ -2086,16 +2089,23 @@ public final class MainActivity extends Activity {
             String time = getString(player.isPlaying() ? R.string.media_playing_time : R.string.media_paused_time,
                     formatTime(position), duration > 0 ? formatTime(duration) : "--:--");
             if (!playbackTitle.getText().toString().equals(title)) playbackTitle.setText(title);
-            if (playbackProgress.isPressed()) {
-                showHud();
-            } else {
+            if (!playbackProgress.isPressed()) {
                 playbackProgress.setEnabled(duration > 0 && player.isCurrentMediaItemSeekable());
                 if (!playbackTime.getText().toString().equals(time)) playbackTime.setText(time);
                 int progress = duration > 0 ? (int) Math.min(1000, position * 1000 / duration) : 0;
                 if (playbackProgress.getProgress() != progress) playbackProgress.setProgress(progress);
             }
             updatePlaybackControls();
-            if (System.currentTimeMillis() > hudDeadline && player.isPlaying() && !playbackHud.hasFocus()) playbackHud.setVisibility(View.GONE);
+            if (playbackHud.getVisibility() == View.VISIBLE) {
+                // Focus can stay on Next indefinitely. Only active input should postpone hiding.
+                View focused = playbackHud.findFocus();
+                if (!hasWindowFocus() || playbackProgress.isPressed() || (focused != null && focused.isPressed())) {
+                    resetHudTimeout();
+                } else if (player.getPlayWhenReady() && player.getPlaybackState() != Player.STATE_ENDED
+                        && !hasPlaybackError && SystemClock.uptimeMillis() >= hudDeadline) {
+                    hideHud();
+                }
+            }
             saveWatchProgress(false);
             handler.postDelayed(this, 500);
         }
@@ -2107,9 +2117,20 @@ public final class MainActivity extends Activity {
             : String.format(Locale.ROOT, "%02d:%02d", seconds / 60, seconds % 60);
     }
 
+    private void resetHudTimeout() {
+        hudDeadline = SystemClock.uptimeMillis() + HUD_TIMEOUT_MS;
+    }
+
     private void showHud() {
-        hudDeadline = System.currentTimeMillis() + 4500;
+        resetHudTimeout();
         if (playbackHud != null) playbackHud.setVisibility(View.VISIBLE);
+    }
+
+    private boolean hideHud() {
+        if (playbackHud == null || playbackHud.getVisibility() != View.VISIBLE) return false;
+        if (playbackHud.hasFocus()) playerView.requestFocusFromTouch();
+        playbackHud.setVisibility(View.GONE);
+        return true;
     }
 
     private void updatePlaybackControls() {
@@ -2200,6 +2221,7 @@ public final class MainActivity extends Activity {
 
     @Override public boolean dispatchKeyEvent(KeyEvent event) {
         if (state == PLAYING && player != null && event.getAction() == KeyEvent.ACTION_DOWN) {
+            if (playbackHud != null && playbackHud.getVisibility() == View.VISIBLE) resetHudTimeout();
             switch (event.getKeyCode()) {
                 case KeyEvent.KEYCODE_DPAD_CENTER:
                 case KeyEvent.KEYCODE_ENTER:
@@ -2324,8 +2346,9 @@ public final class MainActivity extends Activity {
     @Override public void onBackPressed() {
         if (state == LOGIN && loginAttempt != null) cancelLogin();
         else if (state == LOGIN) startDirect();
-        else if (state == PLAYING) showDetail();
-        else if (state == DETAIL) returnFromDetail();
+        else if (state == PLAYING) {
+            if (!hideHud()) showDetail();
+        } else if (state == DETAIL) returnFromDetail();
         else if (state == WATCH_HISTORY || state == FAVORITES) showHome(state);
         else new AlertDialog.Builder(this).setTitle(getString(R.string.media_exit_prompt, getString(R.string.app_name)))
             .setPositiveButton(R.string.media_exit, (dialog, which) -> finish()).setNegativeButton(R.string.media_stay, null).show();

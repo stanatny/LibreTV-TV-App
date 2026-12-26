@@ -77,7 +77,7 @@
     <string name="media_previous">Previous</string>
     <string name="media_pause">Pause</string>
     <string name="media_next">Next</string>
-    <string name="media_controls">OK to pause or play · Left/Right to seek 10s · Down for controls · Up/Menu for options · Back to exit</string>
+    <string name="media_controls">OK to pause or play · Left/Right to seek 10s · Down for controls · Up/Menu for options · Back to hide, then exit</string>
     <string name="media_proxy_fallback">Direct playback failed. Trying the server proxy…</string>
     <string name="media_playback_error">Cannot play this source</string>
     <string name="media_retry">Retry</string>
