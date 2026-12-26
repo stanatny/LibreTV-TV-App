@@ -1,5 +1,13 @@
 # 更新记录 · Changelog
 
+## 0.2.0-alpha.6
+
+Android `versionCode 12`
+
+用于验证从 Alpha.5 在线升级。包含相同的签名读取修复，播放功能和数据格式没有变化。
+
+Use this release to test in-app updates from Alpha.5. It includes the same APK certificate fix and keeps playback and storage unchanged.
+
 ## 0.2.0-alpha.5
 
 Android `versionCode 11`
