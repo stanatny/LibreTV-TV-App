@@ -20,6 +20,10 @@
 
 Use synthetic data or samples you have permission to share. Remove server addresses, passwords, cookies, playback URLs, and viewing history from logs and screenshots. Keep signing keys, personal settings, and APKs out of commits.
 
+## 发布 · Releases
+
+[仓库规则 · Repository rules](AGENTS.md) · [打包、双源发布与升级验收 · Packaging, mirror publishing and upgrade checks](docs/UPDATES.md)
+
 ## 本地检查 · Local checks
 
 ```sh

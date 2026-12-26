@@ -4,7 +4,7 @@
 
 ## 电视端
 
-0.1.4 及更早版本没有在线更新功能。0.1.5 至 0.2.0-alpha.2 仅支持 GitHub。如果旧版无法在线更新，用 U 盘覆盖安装同签名的 0.2.0-alpha.3 或更高版本。保留原应用以免丢失本机记录。调试版不参与更新。
+0.1.4 及更早版本没有在线更新功能。0.1.5 至 0.2.0-alpha.2 仅支持 GitHub。如果旧版无法在线更新，用 U 盘覆盖安装最新同签名正式版。0.2.0 正式版已包含 Gitee 备用源和签名读取修复。保留原应用以免丢失本机记录。调试版不参与更新。
 
 1. 登录页或首页打开「更新」，小屏首页先打开「更多」。选「检查更新」优先查询 [GitHub](https://github.com/stanatny/LibreTV-TV-App/releases)。启动检查默认开启，检查成功后间隔 24 小时再自动检查，升级后首次启动会重新检查。
 2. 从 0.2.0-alpha.3 起，查询版本、获取清单和签名或下载 APK 时遇到网络故障或限流，应用会尝试 [Gitee](https://gitee.com/stanatbj/libretv-tv-app/releases)。状态行显示实际来源。可选「本次尝试 Gitee」直接检查备用源，之后仍优先使用 GitHub。两个来源分别遵守各自的限流时间。
@@ -20,13 +20,13 @@
 
 ### 电视提示安装包校验失败
 
-部分 Android 9、10 电视在旧版中无法读取新 APK 的签名。请先用 U 盘手动覆盖安装 0.2.0-alpha.5 或更新的同签名 APK，保留原应用和数据。更换下载源无法修复旧版的读取逻辑。
+先看「更新」顶部的当前版本。下方「发现」的是待安装版本。部分 Android 9、10 设备上的旧版读取不到 APK 签名，换源后仍可能报错。若顶部仍显示 Alpha.3 或 Alpha.4，请从本项目的 [GitHub 发行页](https://github.com/stanatny/LibreTV-TV-App/releases) 或 [Gitee 镜像](https://gitee.com/stanatbj/libretv-tv-app/releases) 下载同签名正式版，通过电视文件管理器打开 U 盘中的 APK，按系统提示覆盖安装一次。不要卸载。重新打开应用，确认顶部版本已变。Alpha.5 起已包含此修复，无需逐版升级。
 
 新版提示 U01 时重新下载，U02 时检查可用空间。U03 表示系统无法解析安装包，U04 表示包名、版本或系统要求不符，U05 表示没有获取到签名。反馈时请附错误码和显示的 API 级别。U06 表示签名不一致，请停止安装并核对来源。
 
 ## On the TV
 
-Versions through 0.1.4 require manual installation. Versions 0.1.5 through 0.2.0-alpha.2 support GitHub only. If an older build cannot update online, install 0.2.0-alpha.3 or later with the same signing certificate via USB. Keep the existing app installed to preserve local data. Debug builds do not receive updates.
+Versions through 0.1.4 require manual installation. Versions 0.1.5 through 0.2.0-alpha.2 support GitHub only. If an older build cannot update online, install the latest stable APK with the same signing certificate via USB. Stable 0.2.0 includes the Gitee mirror and the signature fix. Keep the existing app installed to preserve local data. Debug builds do not receive updates.
 
 1. Open **Updates** on the sign-in or home screen, under **More** on compact home screens. **Check now** tries [GitHub](https://github.com/stanatny/LibreTV-TV-App/releases) first. Startup checks default to on. A successful check delays the next automatic check for 24 hours, unless you upgrade.
 2. Starting with 0.2.0-alpha.3, network errors or rate limits while fetching the release list, manifest, signature or APK trigger a retry via [Gitee](https://gitee.com/stanatbj/libretv-tv-app/releases). The status line identifies the source. Select **Try Gitee once** for a direct check. Subsequent checks still prefer GitHub. Each source has its own rate limit.
@@ -36,7 +36,7 @@ The default channel is stable. Choose **Include Alpha releases** to receive the 
 
 ### APK verification errors
 
-Some Android 9 and 10 builds require an extra flag to collect APK signatures. If an older updater blocks the fix, install a matching signed APK (0.2.0-alpha.5 or later) over the current app via USB. Keep the installed app and its data.
+Check **Current version** at the top of **Updates**. The offer below shows the target. On some Android 9 and 10 devices, older builds cannot read APK signatures, even after switching mirrors. If Alpha.3 or Alpha.4 blocks the fix, open the latest stable APK with the same signer from USB in the TV file manager. Confirm the update without uninstalling. Reopen the app and check the version at the top. The fix shipped in Alpha.5. You can skip intermediate versions.
 
 Retry the download for U01 or check storage for U02. U03 means the system could not parse the APK, U04 indicates a package, version or system mismatch and U05 indicates missing signer information. Report the error code and displayed API level. For U06, the signing certificates differ. Stop and check the source.
 
@@ -75,14 +75,16 @@ The eight fields above bind the package, version, Android version code, minimum 
 
 ## 发布与验收 · Publish and verify
 
+[仓库发布规则 · Repository release rules](../AGENTS.md)
+
 1. 核对提交和版本号。两处使用相同标签，正式版用 `vX.Y.Z`，Alpha 用 `vX.Y.Z-alpha.N`，N 从 1 开始，数字不能有前导零。仅 Alpha 同时勾选 GitHub Pre-release 和 Gitee 预览版本，且不要标成 Latest。
-2. 经授权后，将同一次打包的三个文件原样上传到两边对应的发行版。勿重新签名或修改文件名。Gitee 可能不提供附件大小，客户端会从已验签的清单中读取 APK 长度。
-3. 分别匿名读取两边的版本列表，核对标签、预览标志和文件名。从每个来源下载三个文件，逐字节比对本地原件。若最高可用版本附件不全或验证失败，使用新版本修复，保留原标签。
+2. 经授权后，确认两站标签指向同一提交。同步 Git 引用并不会复制发行附件。将同一次打包的三个文件原样上传到两边对应的发行版。勿重新签名或修改文件名。Gitee 可能不提供附件大小，客户端会从已验签的清单中读取 APK 长度。
+3. 分别匿名读取两边的版本列表，核对标签、预览标志和文件名。两站的 `prerelease` 必须是布尔值，正式版为 `false`。从每个来源下载三个文件，逐字节比对本地原件。若最高可用版本附件不全或验证失败，使用新版本修复，保留原标签。
 4. 在隔离电视或模拟器上验证两个通道、手动选择 Gitee，以及 GitHub 不可达时的自动切换。确认已选版本保持不变，测试取消、拒绝权限、覆盖安装、重启和本机记录保留。
 
 1. Review the commit and use the same tag on both services. Use `vX.Y.Z` for stable or `vX.Y.Z-alpha.N` for Alpha, starting at N=1 with no leading zeros. For Alpha only, set the pre-release flag on both services and keep the release out of Latest.
-2. Once authorized, upload the same three staged files to both releases. Preserve filenames and signatures. If Gitee omits asset sizes, the client reads the APK length from the verified manifest.
-3. Fetch each list anonymously and check the tag, pre-release flag and filenames. Download all three assets from each service and compare each byte for byte with its staged copy. If the highest eligible version has missing or invalid files, fix it in a new release and preserve the old tag.
+2. Once authorized, check that both tags point to the same commit. Git synchronization does not copy release assets. Upload the same three staged files to both releases. Preserve filenames and signatures. If Gitee omits asset sizes, the client reads the APK length from the verified manifest.
+3. Fetch each list anonymously and check the tag, pre-release flag and filenames. Both feeds must include a boolean `prerelease` field, set to `false` for stable releases. Download all three assets from each service and compare each byte for byte with its staged copy. If the highest eligible version has missing or invalid files, fix it in a new release and preserve the old tag.
 4. On an isolated TV or emulator, test both channels, **Try Gitee once** and automatic fallback when GitHub is unavailable. Verify that the selected version stays the same. Test cancellation, denied permissions, installation over an older version, restart and local data retention.
 
 **签名密钥**应分开保管、备份，不随客户端或发布附件分发。轮换清单密钥时，先用现有密钥签发包含新信任公钥的过渡版本。旧版只认可其内置公钥，未安装过渡版的用户可能需要手动升级。
