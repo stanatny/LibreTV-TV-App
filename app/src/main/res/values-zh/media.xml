@@ -23,7 +23,8 @@
     <string name="media_check_next">查看后续</string>
     <string name="media_replay">重新播放</string>
     <string name="media_resume">继续观看</string>
-    <string name="media_favorites_controls">长按确认键打开菜单，选择「取消收藏」 · 返回键回首页</string>
+    <string name="favorite_episodes">选集</string>
+    <string name="media_favorites_controls">按右键选集 · 长按确认键打开菜单，选择「取消收藏」 · 返回键回首页</string>
     <string name="media_library_controls">长按确认键可管理收藏、选集或重新搜索 · 返回键回首页</string>
     <string name="media_search">重新搜索</string>
     <string name="media_delete_record">删除观看记录</string>

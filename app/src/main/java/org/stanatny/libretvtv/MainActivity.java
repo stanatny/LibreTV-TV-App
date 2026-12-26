@@ -1167,20 +1167,36 @@ public final class MainActivity extends Activity {
                 singleLine(summary);
                 summary.setEllipsize(android.text.TextUtils.TruncateAt.MIDDLE);
                 info.addView(summary);
-                int action = record == null ? R.string.media_choose : finished
-                        ? (saved ? R.string.media_check_next : R.string.media_replay) : R.string.media_resume;
-                LinearLayout cue = vertical();
-                TextView hint = text(getString(R.string.media_action, getString(action)), compact() ? 14 : 17, Color.WHITE);
-                hint.setGravity(Gravity.END);
-                cue.addView(hint, full(-2));
-                if (record != null && !finished && record.optLong("durationMs") > 0) {
-                    ProgressBar bar = new ProgressBar(MainActivity.this, null, android.R.attr.progressBarStyleHorizontal);
-                    bar.setMax(1000);
-                    bar.setProgress((int) Math.min(1000, 1000.0 * record.optLong("positionMs") / record.optLong("durationMs")));
-                    bar.setProgressTintList(android.content.res.ColorStateList.valueOf(ACCENT));
-                    cue.addView(bar, full(10));
+                if (record != null) {
+                    int action = finished
+                            ? (saved ? R.string.media_check_next : R.string.media_replay) : R.string.media_resume;
+                    LinearLayout cue = vertical();
+                    String actionLabel = saved ? getString(action) : getString(R.string.media_action, getString(action));
+                    TextView hint = text(actionLabel, compact() ? 14 : 17, Color.WHITE);
+                    hint.setGravity(Gravity.END);
+                    cue.addView(hint, full(-2));
+                    if (!finished && record.optLong("durationMs") > 0) {
+                        ProgressBar bar = new ProgressBar(MainActivity.this, null, android.R.attr.progressBarStyleHorizontal);
+                        bar.setMax(1000);
+                        bar.setProgress((int) Math.min(1000, 1000.0 * record.optLong("positionMs") / record.optLong("durationMs")));
+                        bar.setProgressTintList(android.content.res.ColorStateList.valueOf(ACCENT));
+                        cue.addView(bar, full(10));
+                    }
+                    cell.addView(cue, new LinearLayout.LayoutParams(dp(compact() ? 104 : 170), -2));
                 }
-                cell.addView(cue, new LinearLayout.LayoutParams(dp(compact() ? 104 : 170), -2));
+                if (saved) {
+                    Button pick = button(getString(R.string.favorite_episodes), v -> chooseFavoriteEpisode(position, entry));
+                    // Keep the whole row selected for remote OK and long presses.
+                    pick.setFocusable(false);
+                    pick.setTextColor(ACCENT);
+                    StateListDrawable pickerBackground = new StateListDrawable();
+                    pickerBackground.addState(new int[]{android.R.attr.state_pressed}, shape(CARD, ACCENT, 2));
+                    pickerBackground.addState(new int[]{}, shape(BG, Color.TRANSPARENT, 0));
+                    pick.setBackground(pickerBackground);
+                    LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(-2, -2);
+                    params.leftMargin = dp(compact() ? 10 : 18);
+                    cell.addView(pick, params);
+                }
                 return cell;
             }
         });
@@ -1195,6 +1211,18 @@ public final class MainActivity extends Activity {
             libraryActions(entry);
             return true;
         });
+        if (saved) {
+            list.setOnKeyListener((view, key, event) -> {
+                if (key != KeyEvent.KEYCODE_DPAD_RIGHT || !event.hasNoModifiers()) return false;
+                int position = list.getSelectedItemPosition();
+                if (position < 0 || position >= entries.size()) return false;
+                // Wait for release so holding Right cannot scroll the new episode grid.
+                if (event.getAction() == KeyEvent.ACTION_UP && !event.isCanceled()) {
+                    chooseFavoriteEpisode(position, entries.get(position));
+                }
+                return true;
+            });
+        }
         page.addView(list, new LinearLayout.LayoutParams(-1, 0, 1));
         int controls = saved
                 ? (shortScreen() ? R.string.short_favorites_controls : R.string.media_favorites_controls)
@@ -1222,6 +1250,11 @@ public final class MainActivity extends Activity {
     private void rememberRow(int position, LibraryEntry entry) {
         libraryPosition = position;
         librarySelection = WatchHistory.identity(entry.movie);
+    }
+
+    private void chooseFavoriteEpisode(int position, LibraryEntry entry) {
+        rememberRow(position, entry);
+        openMovie(entry.movie, null);
     }
 
     private void libraryActions(LibraryEntry entry) {

@@ -7,6 +7,6 @@
     <string name="short_results">%1$d 条结果 · 选择查看剧集 · 长按收藏</string>
     <string name="short_back">返回</string>
     <string name="short_recent">最近</string>
-    <string name="short_favorites_controls">长按确认键 → 取消收藏</string>
+    <string name="short_favorites_controls">右键选集 · 长按确认键 → 取消收藏</string>
     <string name="short_library_controls">长按确认键管理 · 按返回键返回</string>
 </resources>

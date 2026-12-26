@@ -74,7 +74,8 @@ To reset one show, hold OK and choose **Delete watch record**. The title stays i
 | Controls | Up | Return focus to the video |
 | Video | Back | Starting with 0.2.1-alpha.1, hide visible controls or return to episodes if already hidden. During playback, controls hide after about 5 seconds of inactivity even when a button has focus. |
 | Video | Up or Menu | Manage a favorite, choose an episode, switch playback routes or restart |
-| Favorites | Hold OK | Choose **Remove from favorites** without starting playback. Press Back to dismiss the menu |
+| Favorites | Right | Open the episode picker at the last watched episode. On a touchscreen, tap **Episodes** beside the title |
+| Favorites | Hold OK | Open the menu for **Choose episode** or **Remove from favorites** without starting playback. Press Back to dismiss it |
 | Recently watched | Hold OK | Add or remove a favorite, choose an episode, search again or delete a watch record |
 | Returning to a list | Back | Restore focus to the previous selection |
 

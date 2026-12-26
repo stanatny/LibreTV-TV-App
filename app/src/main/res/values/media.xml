@@ -23,7 +23,8 @@
     <string name="media_check_next">Check for more</string>
     <string name="media_replay">Replay</string>
     <string name="media_resume">Resume</string>
-    <string name="media_favorites_controls">Hold OK and choose “Remove from favorites” · Back to go home</string>
+    <string name="favorite_episodes">Episodes</string>
+    <string name="media_favorites_controls">Press Right for episodes · Hold OK and choose “Remove from favorites” · Back to go home</string>
     <string name="media_library_controls">Hold OK to manage favorites, pick an episode or search again · Back to go home</string>
     <string name="media_search">Search again</string>
     <string name="media_delete_record">Delete watch record</string>

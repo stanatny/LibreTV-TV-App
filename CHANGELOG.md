@@ -10,6 +10,10 @@ Newly saved and recently opened titles move to the top of Favorites. Moving focu
 
 The Favorites screen now shows how to remove a title from the list. Hold OK and choose “Remove from favorites”.
 
+在「我的收藏」中按遥控器右键，或点剧名旁的「选集」，即可打开选集页。短按确认键仍按原进度续播。
+
+Press Right in Favorites or tap **Episodes** next to a title to pick an episode. Pressing OK still resumes playback.
+
 ## 0.2.1-alpha.1
 
 Android `versionCode 14` · 测试版 · Pre-release
