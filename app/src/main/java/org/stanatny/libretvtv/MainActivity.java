@@ -2064,6 +2064,8 @@ public final class MainActivity extends Activity {
         playerView = new PlayerView(this);
         playerView.setUseController(false);
         playerView.setFocusable(true);
+        // The platform focus tint covers the entire picture on touch devices.
+        if (phone && android.os.Build.VERSION.SDK_INT >= 26) playerView.setDefaultFocusHighlightEnabled(false);
         root.addView(playerView, new FrameLayout.LayoutParams(-1, -1));
 
         // Media3 owns clicks on its surface. Keep this touch target out of D-pad navigation.
@@ -2078,7 +2080,7 @@ public final class MainActivity extends Activity {
         attachPlaybackHud(root);
         setContentView(root);
         immersive();
-        playerView.requestFocusFromTouch();
+        if (!phone) playerView.requestFocusFromTouch();
         if (!activityStopped) createPlayer();
         showHud();
     }
