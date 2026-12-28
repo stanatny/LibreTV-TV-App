@@ -110,7 +110,7 @@
     <string name="media_resume_episode">继续观看 第 %1$d 集（%2$s）</string>
     <string name="media_episode">第 %1$d 集</string>
     <string name="media_episode_controls">方向键选择集数 · 确认播放 · %1$s</string>
-    <string name="media_playback_error_hint">可能是片源不可用、网络受限，或电视不支持该视频编码。请重试或返回更换来源。\n\n错误代码：%1$d</string>
+    <string name="media_playback_error_hint">可能是片源不可用、网络受限，或设备不支持该视频编码。请重试或返回更换来源。\n\n错误代码：%1$d</string>
     <string name="media_player_title">%1$s · 第 %2$d 集 · %3$s</string>
     <string name="media_player_speed">%1$s · %2$s×</string>
     <string name="media_playing_time">%1$s / %2$s</string>

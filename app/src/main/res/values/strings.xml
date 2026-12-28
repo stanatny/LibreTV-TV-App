@@ -12,7 +12,7 @@
     <string name="login_address_hint">Enter your LibreTV address, e.g. http://server:8899</string>
     <string name="login_password">Password</string>
     <string name="login_password_hint">Enter your LibreTV password</string>
-    <string name="login_remember_on_device">Remember password on this TV</string>
+    <string name="login_remember_on_device">Remember password on this device</string>
     <string name="login_remember">Remember password</string>
     <string name="login_clear_passwords">Clear saved passwords</string>
     <string name="login_connect">Sign in</string>
@@ -23,7 +23,7 @@
     <string name="login_filled">Saved password filled in. Sign in or change the server address.</string>
     <string name="login_read_failed">Could not read the saved password. Enter it again to save it.</string>
     <string name="login_clear_title">Clear saved passwords?</string>
-    <string name="login_clear_message">This removes all LibreTV passwords saved on this TV and keeps your last server address.</string>
+    <string name="login_clear_message">This removes all LibreTV passwords saved on this device and keeps your last server address.</string>
     <string name="login_clear_action">Clear</string>
     <string name="login_cleared">Passwords cleared. Your last server address was kept.</string>
     <string name="action_cancel">Cancel</string>

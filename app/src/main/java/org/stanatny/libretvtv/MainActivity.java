@@ -36,6 +36,10 @@ import android.widget.ProgressBar;
 import android.widget.ScrollView;
 import android.widget.TextView;
 import android.widget.Toast;
+import androidx.core.graphics.Insets;
+import androidx.core.view.ViewCompat;
+import androidx.core.view.WindowCompat;
+import androidx.core.view.WindowInsetsCompat;
 import androidx.media3.common.C;
 import androidx.media3.common.MediaItem;
 import androidx.media3.common.MimeTypes;
@@ -70,6 +74,7 @@ public final class MainActivity extends Activity {
     private SharedPreferences preferences;
     private Resources interfaceResources;
     private ScreenLayout layout;
+    private boolean automaticPhone, phone, widePlayer;
     private Button compactHistory;
     private Button languageButton;
     private UpdateController updates;
@@ -81,6 +86,7 @@ public final class MainActivity extends Activity {
     private Button favoriteButton;
     private int detailParent = HOME, resultPosition, libraryPosition;
     private String librarySelection = "";
+    private List<LibraryEntry> displayedLibrary;
     private PlaybackPreferences playbackPreferences;
     private ViewingSession client;
     private static final String SERVER_MODE = "prefer_server_v2";
@@ -127,8 +133,10 @@ public final class MainActivity extends Activity {
 
     @Override public void onCreate(Bundle saved) {
         super.onCreate(saved);
-        layout = screenLayout();
         preferences = getSharedPreferences("settings", MODE_PRIVATE);
+        automaticPhone = InterfaceMode.detect(this);
+        phone = InterfaceMode.phone(modeChoice(), automaticPhone);
+        layout = screenLayout();
         interfaceResources = AppLanguage.resources(getBaseContext(), languagePreference());
         credentials = new CredentialStore(getApplicationContext());
         searchHistory = new SearchHistory(getApplicationContext());
@@ -136,7 +144,6 @@ public final class MainActivity extends Activity {
         favorites = new FavoriteStore(getApplicationContext());
         playbackPreferences = new PlaybackPreferences(getApplicationContext());
         updates = new UpdateController(this);
-        immersive();
         if (preferences.getBoolean(SERVER_MODE, false)) showLogin(null, true);
         else startDirect();
         updates.start();
@@ -193,6 +200,31 @@ public final class MainActivity extends Activity {
                 .setNegativeButton(R.string.action_cancel, null).show();
     }
 
+    private int modeChoice() {
+        return preferences.getInt(InterfaceMode.KEY, InterfaceMode.AUTO);
+    }
+
+    private void chooseMode() {
+        if (state != HOME || client == null) return;
+        hideKeyboard();
+        String[] labels = {getString(R.string.mode_auto), getString(R.string.mode_room), getString(R.string.mode_phone)};
+        new AlertDialog.Builder(this).setTitle(R.string.mode_title)
+                .setSingleChoiceItems(labels, modeChoice(), (dialog, index) -> {
+                    dialog.dismiss();
+                    if (state != HOME || index == modeChoice()) return;
+                    preferences.edit().putInt(InterfaceMode.KEY, index).apply();
+                    boolean next = InterfaceMode.phone(index, automaticPhone);
+                    if (phone == next) return;
+                    phone = next;
+                    redrawHome();
+                }).setNegativeButton(R.string.action_cancel, null).show();
+    }
+
+    private void applyOrientation() {
+        int target = InterfaceMode.orientation(phone, state == PLAYING, widePlayer);
+        if (getRequestedOrientation() != target) setRequestedOrientation(target);
+    }
+
     private void immersive() {
         getWindow().getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_FULLSCREEN
             | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION | View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY
@@ -205,7 +237,7 @@ public final class MainActivity extends Activity {
         return new ScreenLayout(config.screenWidthDp, config.screenHeightDp, config.fontScale);
     }
 
-    private boolean compact() { return layout.compact; }
+    private boolean compact() { return phone || layout.compact; }
     private boolean shortScreen() { return layout.shortScreen; }
     private int contentWidthDp() { return layout.contentWidth; }
     private int episodeColumns() { return layout.episodes; }
@@ -216,20 +248,12 @@ public final class MainActivity extends Activity {
         layout = screenLayout();
         interfaceResources = AppLanguage.resources(getBaseContext(), languagePreference());
         if (old.width == layout.width && old.height == layout.height && old.scale == layout.scale) return;
-        if (state == HOME) {
-            if (queryInput != null) query = queryInput.getText().toString();
-            boolean searching = searchButton != null && !searchButton.isEnabled();
-            if (resultGrid != null && resultGrid.getSelectedItemPosition() >= 0) {
-                resultPosition = resultGrid.getSelectedItemPosition();
-            }
-            drawHome(HOME);
-            if (searching && searchButton != null) {
-                searchButton.setEnabled(false);
-                setStatus(getString(R.string.search_busy));
-            }
-        } else if (state == DETAIL) showDetail();
-        else if (state == WATCH_HISTORY || state == FAVORITES) showLibrary(state);
-        else if (state == LOGIN && loginAttempt == null && !automaticLoginPending) showLogin(null, false, true);
+        if (state == HOME) redrawHome();
+        else if (state == DETAIL) showDetail();
+        else if ((state == WATCH_HISTORY || state == FAVORITES) && displayedLibrary != null) {
+            // A resize must not invalidate a pending request to open a title.
+            renderLibrary(state, displayedLibrary);
+        } else if (state == LOGIN && loginFormReady && loginAttempt == null && !automaticLoginPending) showLogin(null, false, true);
         else if (state == PLAYING && playbackHud != null && playbackHud.getParent() instanceof FrameLayout) {
             FrameLayout root = (FrameLayout) playbackHud.getParent();
             int visibility = playbackHud.getVisibility();
@@ -237,6 +261,21 @@ public final class MainActivity extends Activity {
             attachPlaybackHud(root);
             playbackHud.setVisibility(visibility);
             updatePlaybackControls();
+        }
+    }
+
+    private void redrawHome() {
+        if (queryInput != null) query = queryInput.getText().toString();
+        boolean searching = searchButton != null && !searchButton.isEnabled();
+        if (resultGrid != null && resultGrid.getSelectedItemPosition() >= 0) {
+            resultPosition = resultGrid.getSelectedItemPosition();
+        }
+        drawHome(HOME);
+        if (searching && searchButton != null) {
+            searchButton.setEnabled(false);
+            resultCount.setVisibility(View.VISIBLE);
+            resultCount.setText(R.string.search_busy);
+            setStatus(getString(R.string.search_busy));
         }
     }
 
@@ -324,13 +363,31 @@ public final class MainActivity extends Activity {
     }
 
     private void basePage() {
+        widePlayer = false;
+        applyOrientation();
         page = vertical();
         page.setBackgroundColor(BG);
         int edge = dp(layout.gutter);
         page.setPadding(edge, dp(shortScreen() ? 6 : compact() ? 12 : 24),
                 edge, dp(shortScreen() ? 6 : compact() ? 10 : 20));
+        if (phone) {
+            getWindow().clearFlags(WindowManager.LayoutParams.FLAG_FULLSCREEN);
+            getWindow().getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_VISIBLE);
+            WindowCompat.setDecorFitsSystemWindows(getWindow(), false);
+            // Reserve the larger of the keyboard and navigation bar, never both.
+            int top = page.getPaddingTop(), bottom = page.getPaddingBottom();
+            ViewCompat.setOnApplyWindowInsetsListener(page, (v, insets) -> {
+                Insets safe = insets.getInsets(WindowInsetsCompat.Type.systemBars()
+                        | WindowInsetsCompat.Type.displayCutout() | WindowInsetsCompat.Type.ime());
+                v.setPadding(edge + safe.left, top + safe.top, edge + safe.right, bottom + safe.bottom);
+                return insets;
+            });
+        } else {
+            getWindow().addFlags(WindowManager.LayoutParams.FLAG_FULLSCREEN);
+            immersive();
+        }
         setContentView(page);
-        immersive();
+        if (phone) ViewCompat.requestApplyInsets(page);
     }
 
     private void showLogin(String message) {
@@ -364,9 +421,9 @@ public final class MainActivity extends Activity {
         singleLine(title);
         title.setTypeface(null, Typeface.BOLD);
         LinearLayout header = row();
-        header.addView(title, new LinearLayout.LayoutParams(0, -2, 1));
-        directButton = button(getString(R.string.direct_mode), v -> startDirect());
-        header.addView(directButton);
+        if (!phone) header.addView(title, new LinearLayout.LayoutParams(0, -2, 1));
+        directButton = button(getString(phone ? R.string.phone_direct : R.string.direct_mode), v -> startDirect());
+        header.addView(directButton, phone ? new LinearLayout.LayoutParams(0, -2, 1) : new LinearLayout.LayoutParams(-2, -2));
         LinearLayout.LayoutParams updateMargin = new LinearLayout.LayoutParams(-2, -2);
         updateMargin.leftMargin = dp(9);
         header.addView(updateSelector(), updateMargin);
@@ -374,13 +431,14 @@ public final class MainActivity extends Activity {
         languageMargin.leftMargin = dp(9);
         header.addView(languageSelector(), languageMargin);
         page.addView(header);
-        page.addView(text(getString(R.string.login_intro), 17, MUTED));
+        if (!phone) page.addView(text(getString(R.string.login_intro), 17, MUTED));
         ScrollView scroll = new ScrollView(this);
         LinearLayout form = vertical();
         form.setPadding(dp(4), dp(8), dp(4), dp(8));
         scroll.setFillViewport(false);
         scroll.addView(form);
         page.addView(scroll, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1));
+        if (phone) form.addView(text(getString(R.string.direct_server), 20, Color.WHITE), spaced(-1, -2));
         form.addView(text(getString(R.string.login_address), 17, ACCENT));
         addressInput = input(getString(R.string.login_address_hint), InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_URI);
         addressInput.setContentDescription(getString(R.string.login_address));
@@ -426,6 +484,7 @@ public final class MainActivity extends Activity {
         rememberRow.addView(clearPasswordsButton, clearParams);
         form.addView(rememberRow, spaced(-1, -2));
         loginButton = button(getString(R.string.login_connect), v -> connect());
+        if (phone) primary(loginButton);
         form.addView(loginButton, spaced(-1, 48));
         cancelLoginButton = button(getString(R.string.login_cancel), v -> cancelLogin());
         cancelLoginButton.setContentDescription(getString(R.string.login_cancel));
@@ -710,7 +769,8 @@ public final class MainActivity extends Activity {
         }
         if (searchButton != null) searchButton.setEnabled(true);
         if (state == HOME && resultCount != null && searchButton != null && movies.isEmpty()) {
-            resultCount.setText(R.string.home_start);
+            if (phone && !shortScreen()) resultCount.setVisibility(View.GONE);
+            else resultCount.setText(R.string.home_start);
         }
         if (state != LOGIN && client != null && !client.isDirect() && UiErrors.needsLogin(error)) {
             new AlertDialog.Builder(this).setTitle(getString(R.string.login_expired)).setMessage(getString(R.string.login_expired_message))
@@ -723,6 +783,7 @@ public final class MainActivity extends Activity {
     private void showHome(int focus) {
         generation++;
         state = HOME;
+        displayedLibrary = null;
         releasePlayer();
         drawHome(focus);
     }
@@ -746,6 +807,10 @@ public final class MainActivity extends Activity {
                 getString(R.string.media_connection), this::confirmDisconnect);
         addMenuRow(box, dialog, update.getText().toString(), update::performClick,
                 getString(R.string.language_button), this::chooseLanguage);
+        box.addView(button(getString(R.string.mode_title), v -> {
+            dialog.dismiss();
+            chooseMode();
+        }), spaced(-1, -2));
         dialog.show();
     }
 
@@ -757,6 +822,24 @@ public final class MainActivity extends Activity {
         line.addView(button(left, v -> { dialog.dismiss(); first.run(); }), params);
         line.addView(button(right, v -> { dialog.dismiss(); second.run(); }), new LinearLayout.LayoutParams(params));
         box.addView(line, full(-2));
+    }
+
+    private Button primary(Button button) {
+        StateListDrawable bg = new StateListDrawable();
+        bg.addState(new int[]{android.R.attr.state_pressed}, shape(0xff37b5a0, ACCENT, 1));
+        bg.addState(new int[]{android.R.attr.state_focused}, shape(ACCENT, Color.WHITE, 2));
+        bg.addState(new int[]{}, shape(ACCENT, ACCENT, 0));
+        button.setBackground(bg);
+        button.setTypeface(null, Typeface.BOLD);
+        button.setTextColor(BG);
+        return button;
+    }
+
+    private void pair(LinearLayout line, Button left, Button right) {
+        line.addView(left, new LinearLayout.LayoutParams(0, -2, 1));
+        LinearLayout.LayoutParams second = new LinearLayout.LayoutParams(0, -2, 1);
+        second.leftMargin = dp(8);
+        line.addView(right, second);
     }
 
     private void drawHome(int focus) {
@@ -772,6 +855,21 @@ public final class MainActivity extends Activity {
         Button recent = button(getString(R.string.home_history), v -> enterLibrary(WATCH_HISTORY));
         Button sourcesAction = button(getString(R.string.home_sources), v -> showSources());
         Button update = updateSelector();
+        if (phone) {
+            title.setTextColor(ACCENT);
+            title.setTextSize(25);
+            languageButton = button(getString(R.string.home_more), v -> showMore(update));
+            header.addView(sourcesAction);
+            LinearLayout.LayoutParams more = new LinearLayout.LayoutParams(-2, -2);
+            more.leftMargin = dp(8);
+            header.addView(languageButton, more);
+        } else addRemoteActions(header, title, saved, recent, sourcesAction, update);
+        page.addView(header);
+        addHomeContent(focus, saved, recent);
+    }
+
+    private void addRemoteActions(LinearLayout header, TextView title, Button saved, Button recent,
+                                  Button sourcesAction, Button update) {
         Button[] actions;
         if (compact()) {
             languageButton = button(getString(R.string.home_more), v -> showMore(update));
@@ -802,19 +900,28 @@ public final class MainActivity extends Activity {
             params.leftMargin = gap;
             header.addView(action, params);
         }
-        page.addView(header);
+    }
+
+    private void addPhoneLibrary(Button saved, Button recent) {
+        LinearLayout library = row();
+        pair(library, saved, recent);
+        page.addView(library, spaced(-1, -2));
+    }
+
+    private void addHomeContent(int focus, Button saved, Button recent) {
         StringBuilder enabledNames = new StringBuilder();
         for (int i = 0; i < selectedSources.length; i++) if (selectedSources[i]) {
             if (enabledNames.length() > 0) enabledNames.append("   ·   ");
             enabledNames.append(sources.optJSONObject(i).optString("name"));
         }
-        TextView route = text(client.isDirect() ? getString(R.string.direct_status, enabledNames)
+        TextView route = text(client.isDirect() ? getString(phone ? R.string.phone_status : R.string.direct_status, enabledNames)
                 : getString(R.string.home_server, client.libraryId(),
                 serverVersion.isEmpty() ? getString(R.string.home_version_unknown) : serverVersion), 14, MUTED);
         route.setSingleLine(true);
         route.setEllipsize(android.text.TextUtils.TruncateAt.END);
         page.addView(route);
         if (client.isDirect() && sources.length() == 0) {
+            if (phone) addPhoneLibrary(saved, recent);
             showDirectSetup();
             return;
         }
@@ -832,6 +939,7 @@ public final class MainActivity extends Activity {
         queryParams.rightMargin = dp(12);
         searchRow.addView(queryInput, queryParams);
         searchButton = button(getString(R.string.home_search), v -> search());
+        if (phone) primary(searchButton);
         searchRow.addView(searchButton, new LinearLayout.LayoutParams(compact() ? -2 : dp(110), dp(50)));
         compactHistory = null;
         if (shortScreen()) {
@@ -844,14 +952,15 @@ public final class MainActivity extends Activity {
         recentSearches = row();
         page.addView(recentSearches, spaced(-1, 48));
         renderSearchHistory();
-        resultCount = text(movies.isEmpty() ? getString(R.string.home_start) : getString(compact() ? R.string.short_results : R.string.home_results, movies.size()), 17, ACCENT);
+        if (phone) addPhoneLibrary(saved, recent);
+        resultCount = text(movies.isEmpty() ? getString(R.string.home_start) : getString(phone ? R.string.phone_results : compact() ? R.string.short_results : R.string.home_results, movies.size()), 17, ACCENT);
         if (compact()) {
             resultCount.setTextSize(14);
             singleLine(resultCount);
         }
         page.addView(resultCount);
         resultGrid = new GridView(this);
-        resultGrid.setNumColumns(layout.results);
+        resultGrid.setNumColumns(phone ? Math.min(2, layout.results) : layout.results);
         resultGrid.setHorizontalSpacing(dp(compact() ? 8 : 14));
         resultGrid.setVerticalSpacing(dp(compact() ? 8 : 12));
         resultGrid.setClipToPadding(false);
@@ -868,10 +977,24 @@ public final class MainActivity extends Activity {
             return true;
         });
         page.addView(resultGrid, new LinearLayout.LayoutParams(-1, 0, 1));
-        statusText = text(sources.length() == 0 ? getString(R.string.home_no_sources) : getString(R.string.home_navigation), 14, MUTED);
+        if (phone && !shortScreen()) {
+            TextView empty = text(getString(R.string.home_start), 19, Color.WHITE);
+            empty.setCompoundDrawablesWithIntrinsicBounds(0, R.drawable.phone_search, 0, 0);
+            empty.setCompoundDrawablePadding(dp(12));
+            empty.setGravity(Gravity.CENTER);
+            empty.setTypeface(null, Typeface.BOLD);
+            LinearLayout welcome = vertical();
+            welcome.setGravity(Gravity.CENTER);
+            welcome.addView(empty, full(-2));
+            page.addView(welcome, new LinearLayout.LayoutParams(-1, 0, 1));
+            resultGrid.setEmptyView(welcome);
+            if (movies.isEmpty()) resultCount.setVisibility(View.GONE);
+        }
+        statusText = text(sources.length() == 0 ? getString(R.string.home_no_sources) : getString(phone ? R.string.phone_search_hint : R.string.home_navigation), 14, MUTED);
         if (shortScreen()) singleLine(statusText);
         page.addView(statusText);
         if (!movies.isEmpty()) resultGrid.setSelection(Math.min(resultPosition, movies.size() - 1));
+        if (phone) return;
         if (focus == FAVORITES || focus == WATCH_HISTORY) {
             Button target = focus == FAVORITES ? saved : recent;
             target.requestFocus();
@@ -899,6 +1022,7 @@ public final class MainActivity extends Activity {
         final int ticket = generation + 1;
         movies.clear();
         resultPosition = 0;
+        resultCount.setVisibility(View.VISIBLE);
         resultCount.setText(R.string.search_busy);
         ((BaseAdapter) resultGrid.getAdapter()).notifyDataSetChanged();
         async(() -> session.search(keyword, enabled, snapshot -> handler.post(() -> {
@@ -915,7 +1039,8 @@ public final class MainActivity extends Activity {
             if (movie != null) movies.add(movie);
         }
         ((BaseAdapter) resultGrid.getAdapter()).notifyDataSetChanged();
-        resultCount.setText(getString(compact() ? R.string.short_results : R.string.home_results, movies.size()));
+        resultCount.setVisibility(View.VISIBLE);
+        resultCount.setText(getString(phone ? R.string.phone_results : compact() ? R.string.short_results : R.string.home_results, movies.size()));
         JSONArray failures = result.optJSONArray("failures");
         int failed = failures == null ? 0 : failures.length();
         if (first && !movies.isEmpty()) focusItem(resultGrid, 0);
@@ -930,7 +1055,7 @@ public final class MainActivity extends Activity {
                     .setNeutralButton(R.string.home_sources, (d, i) -> showSources())
                     .setNegativeButton(R.string.action_cancel, null).show();
         } else setStatus(failed > 0 ? getString(R.string.search_partial, failed)
-                : movies.isEmpty() ? getString(R.string.search_empty) : getString(R.string.search_select));
+                : movies.isEmpty() ? getString(R.string.search_empty) : getString(phone ? R.string.phone_search_hint : R.string.search_select));
     }
 
     private void showSources() {
@@ -964,7 +1089,7 @@ public final class MainActivity extends Activity {
         }
         recentSearches.setVisibility(words.isEmpty() ? View.GONE : View.VISIBLE);
         if (words.isEmpty()) return;
-        recentSearches.addView(text(getString(R.string.search_recent), 15, MUTED), new LinearLayout.LayoutParams(dp(78), -2));
+        if (!phone) recentSearches.addView(text(getString(R.string.search_recent), 15, MUTED), new LinearLayout.LayoutParams(dp(78), -2));
         HorizontalScrollView scroll = new HorizontalScrollView(this);
         scroll.setHorizontalScrollBarEnabled(false);
         LinearLayout chips = row();
@@ -980,7 +1105,7 @@ public final class MainActivity extends Activity {
         scroll.addView(chips);
         recentSearches.addView(scroll, new LinearLayout.LayoutParams(0, -1, 1));
         recentSearches.addView(button(getString(R.string.search_all), v -> showAllSearchHistory()));
-        recentSearches.addView(button(getString(R.string.search_clear), v -> confirmClearSearchHistory()));
+        if (!phone) recentSearches.addView(button(getString(R.string.search_clear), v -> confirmClearSearchHistory()));
     }
 
     private void showAllSearchHistory() {
@@ -998,7 +1123,7 @@ public final class MainActivity extends Activity {
                         }
                     }).setNegativeButton(getString(R.string.action_cancel), null).show();
             }).setNegativeButton(getString(R.string.action_close), null);
-        if (shortScreen()) chooser.setNeutralButton(R.string.search_clear, (d, i) -> confirmClearSearchHistory());
+        if (phone || shortScreen()) chooser.setNeutralButton(R.string.search_clear, (d, i) -> confirmClearSearchHistory());
         chooser.show();
     }
 
@@ -1081,6 +1206,7 @@ public final class MainActivity extends Activity {
     private void showLibrary(int screen) {
         final int ticket = ++generation;
         state = screen;
+        displayedLibrary = null;
         releasePlayer();
         basePage();
         final ViewingSession session = client;
@@ -1094,6 +1220,7 @@ public final class MainActivity extends Activity {
             handler.post(() -> {
                 if (ticket != generation || !active(session)) return;
                 updateFavoriteIds(saved);
+                displayedLibrary = entries;
                 renderLibrary(screen, entries);
             });
         });
@@ -1108,7 +1235,7 @@ public final class MainActivity extends Activity {
         singleLine(title);
         title.setTypeface(null, Typeface.BOLD);
         header.addView(title, new LinearLayout.LayoutParams(0, -2, 1));
-        Button clear = button(getString(saved ? R.string.media_clear_favorites : R.string.media_clear_history), v -> confirmClearLibrary(screen));
+        Button clear = button(getString(phone ? R.string.phone_clear : saved ? R.string.media_clear_favorites : R.string.media_clear_history), v -> confirmClearLibrary(screen));
         clear.setEnabled(!entries.isEmpty());
         clear.setAlpha(entries.isEmpty() ? 0.45f : 1f);
         header.addView(clear);
@@ -1119,13 +1246,13 @@ public final class MainActivity extends Activity {
         page.addView(header);
         if (entries.isEmpty()) {
             page.addView(text(getString(saved ? R.string.media_empty_favorites : R.string.media_empty_history), 23, MUTED), spaced(-1, 80));
-            statusText = text(getString(saved ? R.string.media_add_hint : R.string.media_history_hint), 16, MUTED);
+            statusText = text(getString(saved ? (phone ? R.string.phone_add_hint : R.string.media_add_hint) : R.string.media_history_hint), 16, MUTED);
             page.addView(statusText);
             back.requestFocus();
             return;
         }
         int hintId = saved ? R.plurals.media_favorites_hint : R.plurals.media_recent_hint;
-        if (!shortScreen()) page.addView(text(getResources().getQuantityString(hintId,
+        if (!phone && !shortScreen()) page.addView(text(getResources().getQuantityString(hintId,
                 entries.size(), entries.size()), compact() ? 14 : 16, MUTED));
         ListView list = new ListView(this);
         list.setDivider(null);
@@ -1167,7 +1294,13 @@ public final class MainActivity extends Activity {
                 singleLine(summary);
                 summary.setEllipsize(android.text.TextUtils.TruncateAt.MIDDLE);
                 info.addView(summary);
-                if (record != null) {
+                if (phone && record != null && !finished && record.optLong("durationMs") > 0) {
+                    ProgressBar bar = new ProgressBar(MainActivity.this, null, android.R.attr.progressBarStyleHorizontal);
+                    bar.setMax(1000);
+                    bar.setProgress((int) Math.min(1000, 1000.0 * record.optLong("positionMs") / record.optLong("durationMs")));
+                    bar.setProgressTintList(android.content.res.ColorStateList.valueOf(ACCENT));
+                    info.addView(bar, full(10));
+                } else if (!phone && record != null) {
                     int action = finished
                             ? (saved ? R.string.media_check_next : R.string.media_replay) : R.string.media_resume;
                     LinearLayout cue = vertical();
@@ -1227,7 +1360,7 @@ public final class MainActivity extends Activity {
         int controls = saved
                 ? (shortScreen() ? R.string.short_favorites_controls : R.string.media_favorites_controls)
                 : (shortScreen() ? R.string.short_library_controls : R.string.media_library_controls);
-        statusText = text(getString(controls), 14, MUTED);
+        statusText = text(getString(phone ? R.string.phone_library_hint : controls), 14, MUTED);
         if (shortScreen()) singleLine(statusText);
         page.addView(statusText);
         int target = Math.min(libraryPosition, entries.size() - 1);
@@ -1242,7 +1375,7 @@ public final class MainActivity extends Activity {
     private void focusItem(android.widget.AbsListView list, int position) {
         list.post(() -> {
             if (!list.isAttachedToWindow()) return;
-            list.requestFocusFromTouch();
+            if (!phone) list.requestFocusFromTouch();
             list.setSelection(position);
         });
     }
@@ -1443,23 +1576,27 @@ public final class MainActivity extends Activity {
         hideKeyboard();
         boolean local = client.isDirect();
         List<String> choices = new ArrayList<>();
-        choices.add(getString(local ? R.string.direct_server : R.string.direct_mode));
+        choices.add(getString(local ? R.string.direct_server : phone ? R.string.phone_direct : R.string.direct_mode));
         choices.add(getString(local ? R.string.direct_import : R.string.direct_copy));
         if (preferences.contains("server")) choices.add(getString(R.string.media_sign_in));
+        int modeIndex = choices.size();
+        choices.add(getString(R.string.mode_title));
         choices.add(getString(R.string.media_about));
-        new AlertDialog.Builder(this).setTitle(local ? R.string.direct_mode : R.string.direct_server)
+        new AlertDialog.Builder(this).setTitle(local ? (phone ? R.string.phone_direct : R.string.direct_mode) : R.string.direct_server)
                 .setItems(choices.toArray(new String[0]), (dialog, which) -> {
                     if (which == 0) {
                         if (local) useServer(false, ""); else startDirect();
                     } else if (which == 1) {
                         if (local) useServer(true, ""); else offerImport(sources, true);
-                    } else if (which == 2 && choices.size() == 4) {
+                    } else if (which == modeIndex) {
+                        chooseMode();
+                    } else if (which == 2) {
                         importAfterLogin = false;
                         serverSearch = "";
                         showLogin(null);
                     } else new AlertDialog.Builder(this)
                             .setTitle(getString(R.string.media_app_version, getString(R.string.app_name), BuildConfig.VERSION_NAME))
-                            .setMessage(R.string.media_about_body)
+                            .setMessage(phone ? R.string.phone_about : R.string.media_about_body)
                             .setPositiveButton(R.string.media_ok, null).show();
                 }).setNegativeButton(R.string.action_cancel, null).show();
     }
@@ -1780,7 +1917,7 @@ public final class MainActivity extends Activity {
             source.setPadding(0, 0, 0, 0);
             summary.addView(source, full(-2));
         }
-        header.addView(summary, new LinearLayout.LayoutParams(0, -2, 1));
+        if (!phone) header.addView(summary, new LinearLayout.LayoutParams(0, -2, 1));
         // Keep the full title, source and synopsis accessible even when the preview is elided.
         String detailsLabel = getString(R.string.media_details);
         Button details = button(detailsLabel, view -> new AlertDialog.Builder(this)
@@ -1789,13 +1926,19 @@ public final class MainActivity extends Activity {
                 .setPositiveButton(R.string.media_done, null).show());
         favoriteButton = button(favoriteLabel(selectedMovie), v -> toggleFavorite(selectedMovie));
         Button back = button(backLabel, v -> returnFromDetail());
-        LinearLayout actions = small ? row() : header;
-        // Reserve room for the longer label before a favorite toggle changes the text.
         int favoriteWidth = small ? (canResume ? (width - gap) * 45 / 100 : width) : -2;
-        actions.addView(favoriteButton, detailActionParams(favoriteButton, getString(R.string.media_remove),
-                favoriteWidth, 0));
-        header.addView(details, detailActionParams(details, detailsLabel, small ? width / 5 : -2, gap));
-        header.addView(back, detailActionParams(back, backLabel, small ? width / 3 : -2, gap));
+        LinearLayout actions = small ? row() : header;
+        if (phone) {
+            page.addView(summary, full(-2));
+            pair(header, back, details);
+            actions.addView(favoriteButton, full(-2));
+        } else {
+            // Reserve room for the longer label before a favorite toggle changes the text.
+            actions.addView(favoriteButton, detailActionParams(favoriteButton, getString(R.string.media_remove),
+                    favoriteWidth, 0));
+            header.addView(details, detailActionParams(details, detailsLabel, small ? width / 5 : -2, gap));
+            header.addView(back, detailActionParams(back, backLabel, small ? width / 3 : -2, gap));
+        }
         page.addView(header, full(-2));
         if (!small) page.addView(source, full(-2));
         if (!description.isEmpty() && !shortScreen()) {
@@ -1809,7 +1952,8 @@ public final class MainActivity extends Activity {
             String resumeLabel = getString(R.string.media_resume_episode, savedIndex + 1,
                     formatTime(entry.positionFor(savedIndex)));
             Button resume = button(resumeLabel, view -> playFromEntry(entry, savedIndex));
-            if (small) actions.addView(resume, detailActionParams(resume, resumeLabel, width - favoriteWidth - gap, gap));
+            if (phone) page.addView(primary(resume), spaced(-1, -2));
+            else if (small) actions.addView(resume, detailActionParams(resume, resumeLabel, width - favoriteWidth - gap, gap));
             else page.addView(resume, spaced(-1, -2));
         }
         if (small) {
@@ -1841,6 +1985,11 @@ public final class MainActivity extends Activity {
                 cell.setGravity(Gravity.CENTER);
                 cell.setPadding(dp(6), 0, dp(6), 0);
                 cell.setBackground(focusBackground());
+                if (phone && position == savedIndex) {
+                    cell.setTextColor(ACCENT);
+                    cell.setTypeface(null, Typeface.BOLD);
+                    cell.setBackground(shape(CARD, ACCENT, 2));
+                }
                 cell.setLayoutParams(new android.widget.AbsListView.LayoutParams(-1,
                         Math.max(dp(small ? 48 : 62), cell.getLineHeight() + dp(12))));
                 return cell;
@@ -1851,7 +2000,7 @@ public final class MainActivity extends Activity {
         statusText = text(getString(R.string.media_episode_controls, backLabel), 14, MUTED);
         statusText.setMaxLines(1);
         statusText.setEllipsize(android.text.TextUtils.TruncateAt.END);
-        if (!shortScreen()) page.addView(statusText, full(-2));
+        if (!phone && !shortScreen()) page.addView(statusText, full(-2));
         focusItem(grid, Math.max(0, savedIndex));
     }
 
@@ -1904,6 +2053,8 @@ public final class MainActivity extends Activity {
     private void showPlayback() {
         generation++;
         state = PLAYING;
+        widePlayer = false;
+        applyOrientation();
         pausedAtEpisodeEnd = false;
         hasPlaybackError = false;
         lastWatchSaveElapsed = 0;
@@ -1949,8 +2100,24 @@ public final class MainActivity extends Activity {
         playbackTime.setSingleLine();
         playbackTime.setPadding(dp(8), 0, 0, 0);
         playbackTime.setEllipsize(android.text.TextUtils.TruncateAt.START);
-        info.addView(playbackTime, new LinearLayout.LayoutParams(-2, -2));
+        boolean narrow = phone && layout.width < 560 * layout.scale;
+        if (!narrow) info.addView(playbackTime, new LinearLayout.LayoutParams(-2, -2));
+        if (phone) {
+            Button rotate = primary(button(rotationLabel(), view -> {
+                widePlayer = !widePlayer;
+                ((Button) view).setText(rotationLabel());
+                applyOrientation();
+                showHud();
+            }));
+            LinearLayout.LayoutParams toggle = new LinearLayout.LayoutParams(-2, -2);
+            toggle.leftMargin = dp(8);
+            info.addView(rotate, toggle);
+        }
         playbackHud.addView(info, full(-2));
+        if (narrow) {
+            playbackTime.setPadding(0, 0, 0, 0);
+            playbackHud.addView(playbackTime, full(-2));
+        }
         playbackProgress = playbackSeekBar();
         playbackHud.addView(playbackProgress, full(48));
 
@@ -1962,6 +2129,11 @@ public final class MainActivity extends Activity {
         Button menuButton = button(getString(R.string.media_menu), view -> playbackMenu());
         Button[] playbackButtons = {previousEpisodeButton, playPauseButton, nextEpisodeButton, settingsButton, menuButton};
         for (Button control : playbackButtons) {
+            if (narrow && control == settingsButton) {
+                playbackHud.addView(controls);
+                controls = row();
+                controls.setPadding(0, dp(5), 0, 0);
+            }
             control.setId(View.generateViewId());
             control.setOnFocusChangeListener((view, focused) -> { if (focused) showHud(); });
             control.setPadding(dp(3), 0, dp(3), 0);
@@ -1985,12 +2157,26 @@ public final class MainActivity extends Activity {
             hint.setEllipsize(android.text.TextUtils.TruncateAt.END);
             playbackHud.addView(hint);
         }
+        if (phone) {
+            int top = playbackHud.getPaddingTop(), bottom = playbackHud.getPaddingBottom();
+            ViewCompat.setOnApplyWindowInsetsListener(playbackHud, (v, insets) -> {
+                Insets safe = insets.getInsets(WindowInsetsCompat.Type.displayCutout()
+                        | WindowInsetsCompat.Type.mandatorySystemGestures());
+                v.setPadding(inset + safe.left, top, inset + safe.right, bottom + safe.bottom);
+                return insets;
+            });
+        }
         root.addView(playbackHud, new FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM));
+        if (phone) ViewCompat.requestApplyInsets(playbackHud);
         if (playbackLoading == null || playbackLoading.getParent() != root) {
             playbackLoading = new ProgressBar(this);
             int spinner = dp(low ? 36 : 56);
             root.addView(playbackLoading, new FrameLayout.LayoutParams(spinner, spinner, Gravity.CENTER));
         }
+    }
+
+    private String rotationLabel() {
+        return getString(widePlayer ? R.string.phone_portrait : R.string.phone_landscape);
     }
 
     private android.widget.SeekBar playbackSeekBar() {
@@ -2397,7 +2583,7 @@ public final class MainActivity extends Activity {
         if (state == LOGIN && loginAttempt != null) cancelLogin();
         else if (state == LOGIN) startDirect();
         else if (state == PLAYING) {
-            if (!hideHud()) showDetail();
+            if (phone || !hideHud()) showDetail();
         } else if (state == DETAIL) returnFromDetail();
         else if (state == WATCH_HISTORY || state == FAVORITES) showHome(state);
         else new AlertDialog.Builder(this).setTitle(getString(R.string.media_exit_prompt, getString(R.string.app_name)))

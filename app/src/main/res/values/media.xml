@@ -110,7 +110,7 @@
     <string name="media_resume_episode">Resume Episode %1$d at %2$s</string>
     <string name="media_episode">Episode %1$d</string>
     <string name="media_episode_controls">Use the arrows to choose · OK to play · %1$s</string>
-    <string name="media_playback_error_hint">Check your connection or try another source. The video may be unavailable or use a format this TV cannot play.\n\nError %1$d</string>
+    <string name="media_playback_error_hint">Check your connection or try another source. The video may be unavailable or use a format this device cannot play.\n\nError %1$d</string>
     <string name="media_player_title">%1$s · Episode %2$d · %3$s</string>
     <string name="media_player_speed">%1$s · %2$s×</string>
     <string name="media_playing_time">%1$s / %2$s</string>

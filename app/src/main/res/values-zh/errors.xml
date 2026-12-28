@@ -17,7 +17,7 @@
     <string name="err_media_invalid">媒体地址格式不正确，请尝试其他来源。</string>
     <string name="err_unauthorized">未登录、密码不正确或登录已过期，请重新登录。</string>
     <string name="err_redirect">服务器返回重定向，请使用最终的 LibreTV 服务根地址。</string>
-    <string name="err_timeout">连接或读取服务器超时，请检查电视与服务器的网络后重试。</string>
+    <string name="err_timeout">连接或读取服务器超时，请检查设备与服务器的网络后重试。</string>
     <string name="err_bad_response">服务器返回的数据格式不正确，请确认地址指向 LibreTV 服务。</string>
     <string name="err_unreachable">无法读取 LibreTV 服务，请检查服务器地址、服务状态和局域网连接。</string>
     <string name="err_response_large">服务器返回的数据过大，请减少搜索范围后重试。</string>

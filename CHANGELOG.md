@@ -1,5 +1,17 @@
 # 更新记录 · Changelog
 
+## 0.3.0-alpha.1
+
+Android `versionCode 17` · 测试版 · Pre-release
+
+- 手机和电视共用同一个 APK。手机竖屏搜索、浏览收藏和选集，点一集后先竖屏播放。轻点画面唤出控件，点「横屏全屏」进入横屏，点「竖屏」切回。按系统返回键直接回到竖屏选集页。
+- 客厅模式保持横屏。遥控器返回键先收起可见的播放控件，控件隐藏时返回选集。
+- 默认在启动时自动选择界面。可在「界面模式」里改选「客厅」或「手机」。应用会记住选择。收藏和进度保存在本机，不会在设备之间自动同步。
+
+- One APK supports phones and TVs. Search, browse favorites and pick episodes in portrait on a phone. Playback starts in portrait. Tap the video to show controls, then choose Landscape for full screen or Portrait to switch back. Android Back returns directly to the portrait episode picker.
+- TV mode keeps its landscape layout. Back hides visible controls or returns to the episode picker if controls are hidden.
+- The app chooses an interface at launch and remembers manual overrides. Favorites and progress stay on the device and do not sync automatically across devices.
+
 ## 0.2.1
 
 Android `versionCode 16` · 正式版 · Stable
@@ -86,7 +98,7 @@ The updater tries GitHub first and can switch to Gitee on network errors or rate
 
 Android `versionCode 8`
 
-- 固定横屏，按当前窗口和字体调整首页、收藏、搜索结果和选集布局。小屏从「更多」进入设置。
+- 该测试版采用横屏布局，按当前窗口和字体调整首页、收藏、搜索结果和选集布局。小屏从「更多」进入设置。
 - 支持触屏呼出播放控件、拖动进度和打开选集菜单，保留遥控器按键。
 
 The landscape layout adapts to the window and font size. Compact screens group settings under More. Tap the picture to toggle controls, drag to seek or open Menu to switch episodes. Remote controls remain available.

@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="mode_title">界面模式</string>
+    <string name="mode_auto">自动</string>
+    <string name="mode_room">客厅</string>
+    <string name="mode_phone">手机</string>
+    <string name="phone_direct">手机直连</string>
+    <string name="phone_status">手机直连 · %1$s</string>
+    <string name="phone_results">%1$d 条结果</string>
+    <string name="phone_search_hint">轻点选集 · 长按收藏或取消收藏</string>
+    <string name="phone_clear">清空</string>
+    <string name="phone_add_hint">在选集页点「加入收藏」，或长按搜索结果。</string>
+    <string name="phone_library_hint">轻点打开 · 长按管理</string>
+    <string name="phone_about">支持手机直连片源，也可以连接自建 LibreTV。\n\n轻点画面显示控制栏，点「横屏全屏」或「竖屏」切换方向。按返回键回到选集页。\n\n播放器使用 AndroidX Media3 1.8.1（Apache 2.0）。应用不附带内容或账号。</string>
+    <string name="phone_landscape">横屏全屏</string>
+    <string name="phone_portrait">竖屏</string>
+</resources>

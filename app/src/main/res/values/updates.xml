@@ -18,7 +18,7 @@
     <string name="update_stable">Stable</string>
     <string name="update_available">Available: %1$s · %2$s · %3$s</string>
     <string name="update_invalid">Missing release files or invalid signed manifest. Update stopped.</string>
-    <string name="update_blocked">This release requires a newer TV system or has no higher Android version code.</string>
+    <string name="update_blocked">This release requires a newer Android version or has no higher Android version code.</string>
     <string name="update_failed">Update check failed. Check your connection or retry later.</string>
     <string name="update_rate">Request limit reached. Try again after %1$s.</string>
     <string name="update_download">Downloading %1$d%%</string>
@@ -30,7 +30,7 @@
     <string name="update_signers_missing">Android did not return the signing certificates. Installation stopped. (U05 · API %1$d)</string>
     <string name="update_signers_mismatch">The signing certificates differ from the installed app. Installation stopped. (U06)</string>
     <string name="update_download_failed">Download failed. Check the connection and free space, then retry.</string>
-    <string name="update_permission">Allow this app to install updates in TV settings, then return here.</string>
+    <string name="update_permission">Allow this app to install updates in system settings, then return here.</string>
     <string name="update_permission_failed">Installation not allowed. Retry or install a matching signed APK via USB.</string>
     <string name="update_installer">Confirm the update in the system installer.</string>
     <string name="update_installer_failed">Cannot open the installer. You can install a matching signed APK via USB.</string>

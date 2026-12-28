@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="mode_title">Interface mode</string>
+    <string name="mode_auto">Auto</string>
+    <string name="mode_room">TV</string>
+    <string name="mode_phone">Phone</string>
+    <string name="phone_direct">On device</string>
+    <string name="phone_status">On device · %1$s</string>
+    <string name="phone_results">Results (%1$d)</string>
+    <string name="phone_search_hint">Tap for episodes · Hold to add or remove favorites</string>
+    <string name="phone_clear">Clear</string>
+    <string name="phone_add_hint">Tap “Add to favorites” on the episode screen or hold a search result.</string>
+    <string name="phone_library_hint">Tap to open · Hold for more options</string>
+    <string name="phone_about">Search directly or connect to your own LibreTV server.\n\nTap the video to show controls. Use Landscape or Portrait to rotate. Back returns to episodes.\n\nAndroidX Media3 1.8.1 (Apache 2.0). No media or accounts included.</string>
+    <string name="phone_landscape">Landscape</string>
+    <string name="phone_portrait">Portrait</string>
+</resources>
